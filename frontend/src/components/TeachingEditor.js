@@ -44,7 +44,7 @@ export const TeachingEditor = ({ subjects, classes, value, onChange }) => {
       )}
       <div className="rounded-lg border border-dashed border-[#CBD5E1] p-4 space-y-4 bg-[#F8FAFC]">
         <div className="text-sm font-semibold text-[#1E3A8A]">{editIdx === null ? "Tambah Mata Pelajaran" : "Edit Mata Pelajaran"}</div>
-        <Select value={subject} onValueChange={setSubject}>
+        <Select key={editIdx ?? "new"} value={subject} onValueChange={(v) => v && setSubject(v)}>
           <SelectTrigger className="bg-white" data-testid="teaching-subject-select"><SelectValue placeholder="Pilih mata pelajaran" /></SelectTrigger>
           <SelectContent className="bg-white max-h-64">
             {available.map((s) => <SelectItem key={s} value={s} data-testid={`teaching-subject-option-${slug(s)}`}>{s}</SelectItem>)}

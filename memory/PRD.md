@@ -24,6 +24,9 @@ Guru SMPN 37, Admin sekolah
 - Admin panel: teacher table (search, view PIN, reset PIN custom/random, edit, delete), class & subject CRUD
 - Tested: backend + frontend all pass (iteration_1)
 
+## Update (2026-10-10)
+- Form profil guru: pilih mapel lalu kelasnya per mapel (teaching=[{subject, classes}]); daftar mapel + kelas bisa diedit/dihapus; dashboard guru & tabel admin menampilkan format mapel (kelas). Tested iteration_2 + edit bug fixed.
+
 ## Backlog
 - P1: Input nilai, raport, leger (next phases)
 - P1: Admin change own PIN from UI

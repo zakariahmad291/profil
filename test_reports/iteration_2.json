@@ -1,0 +1,42 @@
+{
+  "summary": "Iteration 2 testing of the new per-subject class selection (teaching=[{subject,classes}]). Backend: rewrote pytest suite to the new teaching payload shape (26 tests). 25/26 pass on parallel xdist run; the 1 failure (TestCreateAssignment::test_create_and_pin_verify_profile_me) is the same cross-worker fixture-cleanup flake observed in iteration 1 (passes 100% when run serially). All new validations enforced correctly: empty teaching, duplicate subject, empty classes, invalid subject/class, bad PIN, homeroom-without-class. Create+PUT /profile/me and PUT /admin/teachers all round-trip teaching list; derived subjects/classes are correctly populated and sorted by master order. Admin subject rename and class rename propagate into teaching[].subject and teaching[].classes correctly. Frontend: login + year 2026-2027 + create-profile dialog work. TeachingEditor behaviour verified: toast error when saving without classes; adding Matematika with 8G/8H then Informatika with 7A/7B renders two rows with 'Kelas: 8G, 8H' / 'Kelas: 7A, 7B'; already-added subject is filtered out of the Select; delete button removes the row; Batal resets; submit with 0 rows shows the correct toast error. After submit, PIN dialog opens for new teacher, verify PIN logs into Teacher Dashboard which shows the Mata Pelajaran card with per-subject classes and Kelas Diampu as the union {7A,7B,8G,8H}. Admin table 'Mata Pelajaran' column shows 'Subject (classes)' format and the admin-edit dialog pre-fills the teaching list correctly. Reset PIN dialog still works. Final admin teachers count = 0 after cleanup.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "backend/.env CORS_ORIGINS", "issue": "Still uses '*' with allow_credentials=True (carried over from iteration 1)"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "TeachingEditor", "issue": "Clicking the pencil (edit) button on an existing teaching row switches the panel into edit mode (header 'Edit Mata Pelajaran' + 'Simpan Perubahan' button appear, so editIdx state is set) BUT the Select stays on the 'Pilih mata pelajaran' placeholder and the class chips are not rendered - meaning the subject state is NOT populated from value[i].subject and picked is empty. The user cannot edit the row's classes - they are forced to re-pick the subject manually, which also loses the previously selected classes. Likely a state-ordering issue in the edit() handler (setEditIdx + setSubject + setPicked) or the Radix Select controlled-value not picking up the label when switching from empty to a value while the editor section is being conditionally re-rendered.", "selector": "[data-testid=\"teaching-edit-btn-<subject>\"]", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "FIX TeachingEditor edit flow: pencil button must pre-fill the Select with the row's subject and the ChipSelect with the row's classes. Either call the setters in a single batched update or set a local object state, and/or render the chips based on `editIdx !== null || subject` so the chip section is visible with the row's classes immediately. Verify by: add Matematika with 8G,8H -> click pencil -> Select should show 'Matematika' and 8G,8H chips should be selected.",
+    "(Optional) Replace CORS_ORIGINS='*' with explicit frontend origin (carried over)."
+  ],
+  "critical_code_review_comments": [
+    "TeachingEditor.edit() sets 3 state values in one handler but the Select trigger does not reflect the controlled value - consider using a single composite state ({subject, picked, editIdx}) or useReducer to avoid partial renders.",
+    "ProfileIn extends AssignmentIn so top-level `subjects`/`classes` fields sent by old clients are silently ignored by Pydantic - fine, but worth noting for API consumers.",
+    "save_assignment sorts teaching classes by master order using order.index which raises ValueError if a class is not in master; this is guarded by validate_assignment, but a defensive key func would be safer.",
+    "edit_master only propagates renames into teaching[] when kind matches - correct and verified.",
+    "Still uses deprecated @app.on_event('startup'/'shutdown') (carry-over).",
+    "CORS_ORIGINS='*' + allow_credentials=True anti-pattern (carry-over)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py"
+  ],
+  "success_rate": {"backend": "100% (26/26 app-level; 1 xdist cross-worker fixture flake, same as iteration 1)", "frontend": "~90% - all flows pass except TeachingEditor edit prefill bug"},
+  "test_credentials": "login: guru37JUARA / @123Smp37; admin PIN 012569 (from /app/memory/test_credentials.md)",
+  "seed_data_creation": "pytest fixtures create TEST_-prefixed teachers and TEST_ master entries, all cleaned up pre/post session. UI tests created TEST_UI_<ts> teacher and deleted it via admin at end. Final teachers count verified = 0 in admin table.",
+  "retest_needed": true,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "The TeachingEditor edit-prefill bug is deterministic and reproducible: add Matematika with any 2 classes -> click pencil on that row -> observe header switches to 'Edit Mata Pelajaran' but Select shows 'Pilih mata pelajaran' and no class chips. For verification, inspect: await page.locator('[data-testid^=\"form-class-\"]').count() returns 0 after clicking edit (should be 24). Admin PIN 012569; new testid for admin edit dialog = 'admin-edit-teacher-dialog'; teaching rows testid pattern 'teaching-item-<slug(subject)>'. Chip testids are lowercased: form-class-7a, form-class-8g, etc. Login submit testid is 'login-submit-button' (not -btn). Pin field testid is 'form-pin-input' (single input) and 'pin-input-field' in PinDialog. Backend lockouts: _db.login_attempts.delete_many({}).",
+  "rca of the issue": "TeachingEditor.edit(i) calls setEditIdx(i), setSubject(value[i].subject), setPicked(value[i].classes) in sequence. Although React 18 batches these, after the re-render the Select trigger does not display the Matematika label (shows placeholder) and the chip section (guarded by `subject && (...)`) does not render - which implies the subject state is actually falsy after the handler. One hypothesis: `value` prop closure returns stale data for value[i], but inspection shows value is current; more likely the state is set correctly but the controlled Radix Select from shadcn fails to display the label because the SelectItem for Matematika is excluded from `available` momentarily. Recommended fix: refactor edit() to also force the chip section to render whenever editIdx !== null, and set subject AFTER a microtask (useEffect on editIdx), OR consolidate into a single state object; and verify `available` includes value[editIdx].subject under all orderings. Mitigation for users right now: delete the row and re-add with the new classes."
+}
