@@ -57,7 +57,13 @@ export default function TeacherDashboard() {
           </div>
         ) : (
           <div className="grid md:grid-cols-3 gap-5">
-            <InfoCard icon={BookOpen} title="Mata Pelajaran" testId="teacher-subjects"><Tags items={a.subjects} /></InfoCard>
+            <InfoCard icon={BookOpen} title="Mata Pelajaran" testId="teacher-subjects">
+              <ul className="space-y-3">
+                {(a.teaching || []).map((t) => (
+                  <li key={t.subject}><div className="font-semibold text-[#0F172A]">{t.subject}</div><div className="text-sm text-[#64748B]">Kelas: {t.classes.join(", ")}</div></li>
+                ))}
+              </ul>
+            </InfoCard>
             <InfoCard icon={School} title="Kelas Diampu" testId="teacher-classes"><Tags items={a.classes} /></InfoCard>
             <InfoCard icon={Star} title="Wali Kelas" testId="teacher-homeroom">
               <div className="font-heading text-3xl font-bold text-[#0F2C59]">{a.is_homeroom ? a.homeroom_class : "—"}</div>

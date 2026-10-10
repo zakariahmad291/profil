@@ -79,9 +79,15 @@ class Teacher(BaseDocument):
     created_at: str
 
 
+class TeachingItem(BaseModel):
+    subject: str
+    classes: List[str]
+
+
 class Assignment(BaseDocument):
     teacher_id: str
     year: str
+    teaching: List[TeachingItem] = []
     subjects: List[str] = []
     classes: List[str] = []
     is_homeroom: bool = False
@@ -99,8 +105,7 @@ class PinIn(BaseModel):
 
 
 class AssignmentIn(BaseModel):
-    subjects: List[str]
-    classes: List[str]
+    teaching: List[TeachingItem]
     is_homeroom: bool = False
     homeroom_class: Optional[str] = None
 
@@ -230,12 +235,16 @@ async def master_names(kind):
 
 async def validate_assignment(data: AssignmentIn, year: str, teacher_id: Optional[str]):
     subjects, classes = await master_names("subject"), await master_names("class")
-    if not data.subjects:
-        raise HTTPException(400, "Pilih minimal 1 mata pelajaran")
-    if not data.classes:
-        raise HTTPException(400, "Pilih minimal 1 kelas yang diampu")
-    if any(s not in subjects for s in data.subjects) or any(c not in classes for c in data.classes):
-        raise HTTPException(400, "Mata pelajaran atau kelas tidak valid")
+    if not data.teaching:
+        raise HTTPException(400, "Tambahkan minimal 1 mata pelajaran beserta kelasnya")
+    names = [t.subject for t in data.teaching]
+    if len(set(names)) != len(names):
+        raise HTTPException(400, "Mata pelajaran tidak boleh dipilih lebih dari sekali")
+    for t in data.teaching:
+        if not t.classes:
+            raise HTTPException(400, f"Pilih minimal 1 kelas untuk {t.subject}")
+        if t.subject not in subjects or any(c not in classes for c in t.classes):
+            raise HTTPException(400, "Mata pelajaran atau kelas tidak valid")
     if data.is_homeroom:
         if not data.homeroom_class or data.homeroom_class not in classes:
             raise HTTPException(400, "Wali kelas wajib memilih kelas yang diwali")
@@ -247,7 +256,11 @@ async def validate_assignment(data: AssignmentIn, year: str, teacher_id: Optiona
 
 
 async def save_assignment(teacher_id, year, data: AssignmentIn):
-    doc = Assignment(teacher_id=teacher_id, year=year, subjects=data.subjects, classes=data.classes,
+    order = await master_names("class")
+    all_classes = sorted({c for t in data.teaching for c in t.classes}, key=order.index)
+    teaching = [TeachingItem(subject=t.subject, classes=sorted(set(t.classes), key=order.index)) for t in data.teaching]
+    doc = Assignment(teacher_id=teacher_id, year=year, teaching=teaching,
+                     subjects=[t.subject for t in teaching], classes=all_classes,
                      is_homeroom=data.is_homeroom,
                      homeroom_class=data.homeroom_class if data.is_homeroom else None).to_mongo()
     await db.assignments.update_one({"teacher_id": teacher_id, "year": year}, {"$set": doc}, upsert=True)
@@ -256,7 +269,7 @@ async def save_assignment(teacher_id, year, data: AssignmentIn):
 def assignment_out(a: Optional[Assignment]):
     if not a:
         return None
-    return {"subjects": a.subjects, "classes": a.classes, "is_homeroom": a.is_homeroom, "homeroom_class": a.homeroom_class}
+    return {"teaching": [t.model_dump() for t in a.teaching], "subjects": a.subjects, "classes": a.classes, "is_homeroom": a.is_homeroom, "homeroom_class": a.homeroom_class}
 
 
 async def teacher_out(t: Teacher, year: str, with_pin=False):
@@ -467,6 +480,12 @@ async def edit_master(path_kind: str, mid: str, body: MasterIn, _=Depends(requir
     await db.master.update_one({"_id": ObjectId(mid)}, {"$set": {"name": name}})
     field = "classes" if kind == "class" else "subjects"
     await db.assignments.update_many({field: old.name}, {"$set": {f"{field}.$": name}})
+    if kind == "subject":
+        await db.assignments.update_many({"teaching.subject": old.name}, {"$set": {"teaching.$[t].subject": name}},
+                                         array_filters=[{"t.subject": old.name}])
+    else:
+        await db.assignments.update_many({"teaching.classes": old.name}, {"$set": {"teaching.$[].classes.$[c]": name}},
+                                         array_filters=[{"c": old.name}])
     if kind == "class":
         await db.assignments.update_many({"homeroom_class": old.name}, {"$set": {"homeroom_class": name}})
     return {"id": mid, "name": name}

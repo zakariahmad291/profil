@@ -69,7 +69,7 @@ export const TeachersTable = ({ year }) => {
               <TableRow key={t.id} data-testid={`teacher-row-${t.id}`}>
                 <TableCell className="font-medium text-[#0F172A] min-w-[180px]">{t.name}</TableCell>
                 <TableCell className="font-mono-pin text-xs">{t.nip}</TableCell>
-                <TableCell className="max-w-[240px] text-sm">{t.assignment ? t.assignment.subjects.join(", ") : <span className="text-slate-400 italic">Belum terdata di TA {yearLabel(year)}</span>}</TableCell>
+                <TableCell className="max-w-[240px] text-sm">{t.assignment ? (t.assignment.teaching || []).map((x) => <div key={x.subject}>{x.subject} <span className="text-[#64748B]">({x.classes.join(", ")})</span></div>) : <span className="text-slate-400 italic">Belum terdata di TA {yearLabel(year)}</span>}</TableCell>
                 <TableCell className="max-w-[180px] text-sm">{t.assignment?.classes.join(", ")}</TableCell>
                 <TableCell>{t.assignment?.is_homeroom ? <span className="text-xs font-semibold bg-[#FEF3C7] text-[#B45309] rounded-full px-2.5 py-0.5">{t.assignment.homeroom_class}</span> : "—"}</TableCell>
                 <TableCell><PinCell t={t} /></TableCell>

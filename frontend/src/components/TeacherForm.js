@@ -5,11 +5,11 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChipSelect } from "@/components/ChipSelect";
+import { TeachingEditor } from "@/components/TeachingEditor";
 import { PinInput } from "@/components/PinInput";
 import { api, errMsg } from "@/lib/api";
 
-const empty = { name: "", nip: "", subjects: [], classes: [], is_homeroom: false, homeroom_class: null };
+const empty = { name: "", nip: "", teaching: [], is_homeroom: false, homeroom_class: null };
 
 const Field = ({ label, hint, children }) => (
   <div className="space-y-2">
@@ -21,7 +21,10 @@ const Field = ({ label, hint, children }) => (
 
 export const TeacherForm = ({ initial, requirePin, onSubmit, submitLabel = "Simpan" }) => {
   const [master, setMaster] = useState({ subjects: [], classes: [] });
-  const [f, setF] = useState({ ...empty, ...initial });
+  const [f, setF] = useState(() => {
+    const { subjects, classes, ...rest } = initial || {};
+    return { ...empty, ...rest, teaching: rest.teaching || [] };
+  });
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
@@ -35,8 +38,7 @@ export const TeacherForm = ({ initial, requirePin, onSubmit, submitLabel = "Simp
   const validate = () => {
     if (!f.name.trim()) return "Nama lengkap wajib diisi";
     if (!f.nip.trim()) return "NIP wajib diisi";
-    if (!f.subjects.length) return "Pilih minimal 1 mata pelajaran";
-    if (!f.classes.length) return "Pilih minimal 1 kelas yang diampu";
+    if (!f.teaching.length) return "Tambahkan minimal 1 mata pelajaran beserta kelasnya";
     if (f.is_homeroom && !f.homeroom_class) return "Pilih kelas yang diwali";
     if ((requirePin || pin) && !/^\d{6}$/.test(pin)) return "PIN harus 6 digit angka";
     return null;
@@ -64,11 +66,8 @@ export const TeacherForm = ({ initial, requirePin, onSubmit, submitLabel = "Simp
           <Input value={f.nip} onChange={(e) => set("nip", e.target.value)} placeholder="cth. 198501012010012001" data-testid="form-nip-input" />
         </Field>
       </div>
-      <Field label="Mata Pelajaran" hint="Bisa memilih lebih dari satu">
-        <ChipSelect options={master.subjects} value={f.subjects} onChange={(v) => set("subjects", v)} testPrefix="form-subject" />
-      </Field>
-      <Field label="Kelas yang Diampu">
-        <ChipSelect options={master.classes} value={f.classes} onChange={(v) => set("classes", v)} testPrefix="form-class" compact />
+      <Field label="Mata Pelajaran & Kelas yang Diampu" hint="Pilih mapel, lalu kelasnya. Bisa menambahkan lebih dari satu mapel.">
+        <TeachingEditor subjects={master.subjects} classes={master.classes} value={f.teaching} onChange={(v) => set("teaching", v)} />
       </Field>
       <div className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-4">
         <div className="flex items-center justify-between gap-4">
