@@ -1,0 +1,147 @@
+{
+  "project_name": "Sistem Informasi Manajemen Profil SMPN 37 Jakarta",
+  "app_type": "school_admin_dashboard",
+  "language": "Bahasa Indonesia",
+  "theme": {
+    "mode": "light",
+    "archetype": "ORGANIC & INSTITUTIONAL PRECISION",
+    "primary_color": "Navy Blue (#0F2C59)",
+    "secondary_color": "Royal Slate (#1E3A8A)",
+    "accent_color": "Indonesian Gold (#D97706)",
+    "background_color": "Soft Tinted Cream (#F8FAFC)",
+    "surface_color": "Pure White (#FFFFFF)",
+    "text_main": "Deep Slate (#0F172A)",
+    "text_muted": "Muted Slate (#64748B)"
+  },
+  "typography": {
+    "heading_font": "Outfit, sans-serif",
+    "body_font": "Plus Jakarta Sans, sans-serif",
+    "mono_font": "JetBrains Mono, monospace",
+    "hierarchy": {
+      "h1": "text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0F2C59]",
+      "h2": "text-2xl sm:text-3xl font-bold tracking-tight text-[#0F2C59]",
+      "h3": "text-xl sm:text-2xl font-semibold text-[#1E3A8A]",
+      "h4": "text-lg font-semibold text-[#0F172A]",
+      "body": "text-base font-normal text-[#334155] leading-relaxed",
+      "small": "text-sm text-[#64748B]",
+      "badge": "text-xs font-semibold uppercase tracking-wider"
+    }
+  },
+  "colors": {
+    "primary": "#0F2C59",
+    "primary_hover": "#163B72",
+    "secondary": "#1E3A8A",
+    "accent": "#D97706",
+    "accent_light": "#FEF3C7",
+    "background": "#F8FAFC",
+    "card": "#FFFFFF",
+    "card_border": "#E2E8F0",
+    "success": "#059669",
+    "destructive": "#DC2626",
+    "warning": "#EAB308",
+    "info": "#0284C7"
+  },
+  "visual_enhancers": {
+    "shadows": "shadow-[0_4px_20px_-2px_rgba(15,44,89,0.08)]",
+    "card_hover": "hover:shadow-[0_12px_30px_-4px_rgba(15,44,89,0.15)] hover:-translate-y-1 transition-all duration-300",
+    "glass_header": "bg-[#0F2C59]/90 backdrop-blur-md border-b border-white/10 text-white",
+    "net_profile_glow": "hover:ring-4 hover:ring-[#D97706]/50 hover:scale-[1.03] transition-all duration-200"
+  },
+  "component_structure": {
+    "file_extension": ".js",
+    "login_page": "/src/components/auth/LoginPage.js",
+    "academic_year_page": "/src/components/profile/AcademicYearSelector.js",
+    "profile_selector_page": "/src/components/profile/ProfileGrid.js",
+    "pin_dialog": "/src/components/auth/PinVerificationModal.js",
+    "create_edit_profile_modal": "/src/components/profile/TeacherProfileFormModal.js",
+    "teacher_dashboard": "/src/components/dashboard/TeacherDashboard.js",
+    "admin_dashboard": "/src/components/dashboard/AdminDashboard.js",
+    "manage_class_subject": "/src/components/admin/ManageClassSubjectModal.js"
+  },
+  "screen_flows_and_requirements": {
+    "1_login": {
+      "credentials": {
+        "username": "guru37JUARA",
+        "password": "@123Smp37"
+      },
+      "features": [
+        "Identitas Resmi SMPN 37 Jakarta dengan Hero Banner Edukasi",
+        "Form Login dengan validasi real-time",
+        "Kotak Informasi Kredensial Pengujian (Demo Login Quick-Fill Button)",
+        "Notifikasi Sonner saat login berhasil / gagal"
+      ]
+    },
+    "2_tahun_ajaran": {
+      "logic": "Tahun awal 2026/2027. Otomatis menambahkan tahun ajaran baru setiap tanggal 1 Juli (dynamic calculation)",
+      "ui": "Kartu pilihan Tahun Ajaran grid responsif dengan badge 'Aktif' dan indikator status",
+      "action": "Klik kartu menyimpan Tahun Ajaran yang dipilih lalu lanjut ke Pilih Profil"
+    },
+    "3_pilih_profil": {
+      "style": "Netflix-style profile cards grid",
+      "cards": [
+        "Kartu Admin SMPN 37 (Badge khusus Admin, PIN bawaan 012569)",
+        "Kartu Profil Guru yang sudah terdaftar (Foto Avatar/Inisial, Nama + Gelar, NIP, Badges Mapel & Wali Kelas)",
+        "Kartu 'Buat Profil Baru' dengan ikon tambah (+)"
+      ]
+    },
+    "4_verifikasi_pin": {
+      "type": "6-digit OTP input dialog (Custom UI / InputOTP)",
+      "behavior": "Masking PIN angka, tombol toggle lihat PIN, validasi otomatis saat 6 digit terisi",
+      "admin_pin": "012569",
+      "teacher_pin": "PIN 6 digit masing-masing guru"
+    },
+    "5_form_profil_guru": {
+      "fields": [
+        "Nama Lengkap + Gelar (teks)",
+        "NIP (nomor identitas)",
+        "Mata Pelajaran (multi-select chips: Matematika, IPA, IPS, B. Indonesia, B. Inggris, PJOK, Seni Budaya, PKn, Informatika, PAI, dll)",
+        "Kelas yang Diampu (multi-select grid 7A s/d 9H: 7A-7H, 8A-8H, 9A-9H)",
+        "Status Wali Kelas (Toggle switch)",
+        "Pilih Kelas Wali (Select dropdown wajib jika toggle Wali Kelas aktif)",
+        "PIN Profil 6-Digit Angka"
+      ]
+    },
+    "6_dashboard_admin": {
+      "features": [
+        "Tabel Data Guru lengkap dengan pencarian dan filter Mapel/Kelas",
+        "Tombol 'Lihat PIN' (dengan verifikasi singkat) & 'Reset PIN Guru'",
+        "Manajemen Daftar Kelas (Tambah, Edit, Hapus Kelas)",
+        "Manajemen Daftar Mapel (Tambah, Edit, Hapus Mapel)"
+      ]
+    },
+    "7_dashboard_guru": {
+      "features": [
+        "Ringkasan Profil Guru (Nama, NIP, Mapel, Kelas Diampu, Status Wali Kelas)",
+        "Tombol Edit Profil sendiri",
+        "Tampilan Informasi Kelas & Tahun Ajaran aktif"
+      ]
+    }
+  },
+  "testing_and_accessibility": {
+    "data_testid_rules": "Wajib menambahkan data-testid pada seluruh elemen interaktif (button, input, select, card, modal, row, badge). Contoh: data-testid='login-username-input', data-testid='login-submit-button', data-testid='year-card-2026-2027', data-testid='profile-card-admin', data-testid='pin-input-field', data-testid='btn-create-profile', data-testid='reset-pin-btn-12345'",
+    "accessibility": "Menggunakan WCAG 2.1 AA contrast ratios (teks gelap pada background terang, tombol primary navy dengan teks putih)."
+  },
+  "image_urls": {
+    "school_hero": "https://images.unsplash.com/photo-1509062522246-3755977927d7?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHwxfHx0ZWFjaGVyJTIwY2xhc3Nyb29tJTIwZWR1Y2F0aW9ufGVufDB8fHx8MTc5MTYwNDQwM3ww&ixlib=rb-4.1.0&q=85",
+    "teacher_banner": "https://images.unsplash.com/photo-1511629091441-ee46146481b6?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHw0fHx0ZWFjaGVyJTIwY2xhc3Nyb29tJTIwZWR1Y2F0aW9ufGVufDB8fHx8MTc5MTYwNDQwM3ww&ixlib=rb-4.1.0&q=85",
+    "teacher_female": "https://images.unsplash.com/photo-1590650213165-c1fef80648c4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHzfHx0ZWFjaGVyJTIwY2xhc3Nyb29tJTIwZWR1Y2F0aW9ufGVufDB8fHx8MTc5MTYwNDQwM3ww&ixlib=rb-4.1.0&q=85",
+    "classroom_view": "https://images.unsplash.com/photo-1577896851231-70ef18881754?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHwyfHx0ZWFjaGVyJTIwY2xhc3Nyb29tJTIwZWR1Y2F0aW9ufGVufDB8fHx8MTc5MTYwNDQwM3ww&ixlib=rb-4.1.0&q=85"
+  },
+  "instructions_to_main_agent": [
+    "1. Gunakan Bahasa Indonesia sepenuhnya pada UI/UX web app.",
+    "2. Kredensial login default: username 'guru37JUARA' dan password '@123Smp37'. Tampilkan tombol quick-demo fill untuk memudahkan pengujian.",
+    "3. Setelah login, paksa pengguna memilih Tahun Ajaran terlebih dahulu sebelum lanjut ke halaman Pilih Profil.",
+    "4. Halaman Pilih Profil disajikan dengan style Netflix grid yang bersih dan modern.",
+    "5. PIN Admin default adalah '012569' (6 digit). Admin bisa melihat dan mereset PIN semua guru.",
+    "6. Dalam Form Buat/Edit Profil Guru, sertakan input Nama Lengkap + Gelar, NIP, Multi-Select Mapel (chips), Multi-Select Kelas Diampu (grid 7A-9H), Switch Wali Kelas + Dropdown Pilih Kelas Wali, serta PIN 6 digit angka.",
+    "7. Pastikan Sonner digunakan untuk seluruh pesan sukses / error toast.",
+    "8. Tambahkan data-testid pada seluruh elemen interaktif sesuai aturan data_testid_rules.",
+    "9. Jangan gunakan file .tsx, seluruh komponen menggunakan format .js atau .jsx sesuai setup project."
+  ],
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "Never use dark gradients; use clean solid layers with crisp 1px borders.",
+    "Ensure all dropdowns and modals have non-transparent solid backgrounds with subtle elevation shadows.",
+    "Always test interactive states with hover, active, and focus rings.",
+    "Include data-testid on every interactive element."
+  ]
+}
