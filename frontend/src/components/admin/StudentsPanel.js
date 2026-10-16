@@ -79,7 +79,7 @@ export const StudentsPanel = ({ year }) => {
       <div className="overflow-x-auto">
         <Table>
           <TableHeader><TableRow>
-            <TableHead className="w-14">No</TableHead><TableHead>Nama Lengkap</TableHead><TableHead>JK</TableHead>
+            <TableHead className="w-14">No</TableHead><TableHead>Nama Lengkap</TableHead><TableHead>Jenis Kelamin</TableHead>
             <TableHead>Agama</TableHead><TableHead>NISN</TableHead><TableHead>Kelas</TableHead><TableHead className="text-right">Aksi</TableHead>
           </TableRow></TableHeader>
           <TableBody>
