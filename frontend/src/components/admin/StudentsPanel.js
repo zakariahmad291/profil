@@ -103,9 +103,9 @@ export const StudentsPanel = ({ year }) => {
           </TableRow></TableHeader>
           <TableBody>
             {rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-[#64748B] py-10" data-testid="students-empty">{view === "class" ? `Belum ada murid di kelas ${cls}` : "Belum ada murid"}</TableCell></TableRow>}
-            {rows.map((s) => (
+            {rows.map((s, i) => (
               <TableRow key={s.id} data-testid={`student-row-${s.id}`}>
-                <TableCell>{s.no}</TableCell>
+                <TableCell data-testid={`student-row-no-${i + 1}`}>{i + 1}</TableCell>
                 <TableCell className="font-medium text-[#0F172A]">{s.name}</TableCell>
                 <TableCell>{s.gender}</TableCell><TableCell>{s.religion}</TableCell>
                 <TableCell className="font-mono-pin text-xs">{s.nisn}</TableCell><TableCell>{s.class_name}</TableCell>
