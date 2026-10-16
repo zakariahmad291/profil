@@ -27,6 +27,11 @@ Guru SMPN 37, Admin sekolah
 ## Update (2026-10-10)
 - Form profil guru: pilih mapel lalu kelasnya per mapel (teaching=[{subject, classes}]); daftar mapel + kelas bisa diedit/dihapus; dashboard guru & tabel admin menampilkan format mapel (kelas). Tested iteration_2 + edit bug fixed.
 
+## Update 2 (2026-10-10)
+- Admin: Data Murid per TA (upload Excel template No/Nama Lengkap/Jenis Kelamin/Agama/NISN/Kelas, unduh template, CRUD manual, daftar per kelas) — students.py
+- Guru: Input Nilai (/guru/nilai): semester, mapel-kelas dari profil, formatif/sumatif + deskripsi, label otomatis F#/S# (renumber on delete), input manual & paste (kolom/baris), validasi 0-100 atau karakter non-angka, Clear — grades.py
+- Tested iteration_3; route-shadowing bug on /admin/students fixed and verified via curl
+
 ## Backlog
 - P1: Input nilai, raport, leger (next phases)
 - P1: Admin change own PIN from UI

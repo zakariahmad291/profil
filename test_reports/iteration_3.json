@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 3: Students (admin) + Grades (teacher) features. Backend: new tests/test_students_grades.py (10 tests): 8 pass, 1 FAIL, 1 skipped (only one academic year available, so year scoping can't be tested end to end). Regression backend_test.py 26/26 pass. CRITICAL: POST /api/admin/students, PUT /api/admin/students/{id} and DELETE /api/admin/students/{id} all return 404 'Tidak ditemukan'. The generic master routes /admin/{path_kind} and /admin/{path_kind}/{mid} in server.py are registered before students.py is imported, so they catch these requests first and kind_of() raises 404. Because of this, adding, editing and deleting students manually does not work in the API or the UI (confirmed in the UI: the Tambah Murid dialog and the delete button both show a 'Tidak ditemukan' toast). Working: template download (6 exact headers, filename template_data_murid.xlsx), upload (inserts; bad gender and unknown class are reported as skipped rows; re-uploading the same NISN updates instead of duplicating; '7a' becomes '7A'; wrong header or non-xlsx returns 400 and shows an error toast), class tabs with counts and the per-class list, teacher gets 403 on /admin/students. Grades all work: the combo shows only the teacher's Matematika-7A/7B; 7B with no students shows grades-no-students and POST returns 400; teacher gets 403 for other subject/class; labels F1, F2, S1 are independent and genap starts its own F1; deleting F1 renumbers F2 to F1 and keeps its scores; 150 and '1a' are highlighted, save is blocked in the UI and the server returns 400; '-' is accepted; pasting a multi-line column and a tab-separated row both fill values in student order; Clear empties all values and the saved result persists; saved values and description edits persist after reload.",
+  "backend_issues": {
+    "critical": [
+      {"endpoint": "POST /api/admin/students, PUT /api/admin/students/{sid}, DELETE /api/admin/students/{sid}", "issue": "Shadowed by master routes @api.post('/admin/{path_kind}'), @api.put/@api.delete('/admin/{path_kind}/{mid}') registered earlier in server.py; kind_of('students') raises 404 'Tidak ditemukan'. Adding, editing and deleting students manually is completely broken.", "priority": "CRITICAL"}
+    ],
+    "minor": [
+      {"endpoint": "CORS_ORIGINS", "issue": "'*' with allow_credentials=True (carry-over)"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "StudentsPanel/StudentDialog", "issue": "Add/edit/delete show a 'Tidak ditemukan' toast because of the backend route conflict; the frontend code itself is fine", "selector": "[data-testid='student-submit-btn'], [data-testid^='delete-student-btn-']", "priority": "HIGH"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_students_grades.py", "/app/backend/tests/backend_test.py", "/app/backend/tests/seed_ui_iter3.py", "/app/test_reports/pytest/pytest_results_iter3.xml"],
+  "action_items": [
+    "FIX route order in server.py: move `import students` and `import grades` to just BEFORE the `@api.post('/admin/{path_kind}')` master route definitions (everything they import, i.e. api, db, BaseDocument, require_admin, require_profile, master_names and now_iso, is already defined above that point). Another option is to replace the generic /admin/{path_kind} routes with explicit /admin/classes and /admin/subjects routes. Then re-run tests/test_students_grades.py::TestStudents::test_crud_and_dup."
+  ],
+  "critical_code_review_comments": [
+    "Generic path-param routes (/admin/{path_kind}) are fragile and will shadow any future /admin/<x> route; prefer explicit paths.",
+    "GradeEditor: switching to another assessment or combo while there are unsaved changes (dirty) silently throws away the edits. Consider a confirm prompt or a beforeunload guard.",
+    "update_assessment calls clean_score twice per value (in the comprehension filter and again for the value); this is harmless but redundant.",
+    "Uploading an Excel file with a numeric 'No' moves the student to that number even if it clashes with an existing student's number in the class; there is no uniqueness check on 'no'.",
+    "Year scoping can't be tested end to end because /academic-years returns only 2026-2027; the code filters on profile['year'] correctly."
+  ],
+  "updated_files": ["/app/backend/tests/test_students_grades.py", "/app/backend/tests/seed_ui_iter3.py"],
+  "success_rate": {"backend": "89% (8/9 executed new tests; 26/26 regression)", "frontend": "~85% (all grades flows and upload/template/tabs pass; manual add/edit/delete students fail due to backend)"},
+  "test_credentials": "guru37JUARA / @123Smp37; admin PIN 012569",
+  "seed_data_creation": "TEST_ students, TEST_UI_Guru teacher and TEST_ assessments were created and then all deleted (the DB now has 0 students, 0 assessments and 0 TEST_ teachers).",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "pytest.ini adds -n/xdist; run with `-n 0` for serial. Seed with tests/seed_ui_iter3.py (creates /tmp/students_ui.xlsx, /tmp/bad_header.xlsx and the teacher TEST_UI_Guru with PIN 135790 teaching Matematika 7A,7B). Paste test: dispatch a ClipboardEvent('paste') with a DataTransfer on grade-input-0. window.confirm is used for clear/delete, so accept dialogs. After the route fix, retest the student add/edit (move class)/delete and duplicate-NISN checks in both the UI and the API.",
+  "rca of the issue": "server.py defines @api.post('/admin/{path_kind}'), @api.put('/admin/{path_kind}/{mid}') and @api.delete('/admin/{path_kind}/{mid}') before `import students` at the bottom of the file. Starlette matches routes in registration order, so /admin/students matches path_kind='students' and kind_of() raises HTTPException(404,'Tidak ditemukan'). GET routes are unaffected (there is no GET /admin/{path_kind}), and /admin/students/upload is unaffected (there is no POST /admin/{a}/{b}). Reproduce: as admin, POST /api/admin/students with a valid body and get 404 {'detail':'Tidak ditemukan'}."
+}

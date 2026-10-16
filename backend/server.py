@@ -445,6 +445,10 @@ async def admin_delete_teacher(tid: str, _=Depends(require_admin)):
     return {"ok": True}
 
 
+import students  # noqa: E402,F401  (must register before generic /admin/{path_kind} routes)
+import grades  # noqa: E402,F401
+
+
 def kind_of(path_kind):
     if path_kind not in ("classes", "subjects"):
         raise HTTPException(404, "Tidak ditemukan")
@@ -514,9 +518,6 @@ async def startup():
         if await db.master.count_documents({"kind": kind}) == 0:
             await db.master.insert_many([MasterItem(kind=kind, name=n, order=i).to_mongo() for i, n in enumerate(names)])
 
-
-import students  # noqa: E402,F401
-import grades  # noqa: E402,F401
 
 app.include_router(api)
 app.add_middleware(
