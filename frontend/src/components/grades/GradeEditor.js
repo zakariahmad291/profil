@@ -91,7 +91,7 @@ export const GradeEditor = ({ assessment, students, onChanged }) => {
           <tbody>
             {students.map((s, i) => (
               <tr key={s.id} className="border-b border-[#F1F5F9]" data-testid={`grade-row-${s.id}`}>
-                <td className="py-1.5">{s.no}</td>
+                <td className="py-1.5" data-testid={`grade-row-no-${i + 1}`}>{i + 1}</td>
                 <td className="py-1.5 font-medium text-[#0F172A]">{s.name}</td>
                 <td className="py-1.5 hidden sm:table-cell font-mono-pin text-xs text-[#64748B]">{s.nisn}</td>
                 <td className="py-1.5">
