@@ -7,6 +7,22 @@ import { StudentDialog } from "@/components/admin/StudentDialog";
 import { yearLabel } from "@/components/AppHeader";
 import { api, errMsg } from "@/lib/api";
 
+const VIEWS = [{ id: "class", label: "Per Kelas" }, { id: "7", label: "Seluruh Kelas 7" }, { id: "8", label: "Seluruh Kelas 8" }, { id: "9", label: "Seluruh Kelas 9" }, { id: "all", label: "Semua Kelas (7, 8, 9)" }];
+
+const ViewTabs = ({ value, onChange, counts }) => {
+  const total = (g) => Object.entries(counts).filter(([c]) => g === "all" || new RegExp(`^${g}(?!\\d)`).test(c)).reduce((s, [, n]) => s + n, 0);
+  return (
+    <div className="inline-flex flex-wrap gap-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-1" data-testid="student-view-switch">
+      {VIEWS.map((v) => (
+        <button key={v.id} onClick={() => onChange(v.id)} data-testid={`student-view-${v.id}`}
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${value === v.id ? "bg-white text-[#0F2C59] shadow-sm" : "text-[#64748B] hover:text-[#0F2C59]"}`}>
+          {v.label}{v.id !== "class" && <span className="ml-1 text-[#94A3B8]">({total(v.id)})</span>}
+        </button>
+      ))}
+    </div>
+  );
+};
+
 const ClassTabs = ({ classes, counts, value, onChange }) => (
   <div className="flex flex-wrap gap-2" data-testid="student-class-filter">
     {classes.map((c) => (
@@ -22,6 +38,7 @@ export const StudentsPanel = ({ year }) => {
   const [classes, setClasses] = useState([]);
   const [counts, setCounts] = useState({});
   const [cls, setCls] = useState("");
+  const [view, setView] = useState("class");
   const [rows, setRows] = useState([]);
   const [dialog, setDialog] = useState(null);
   const [uploading, setUploading] = useState(false);
@@ -34,8 +51,9 @@ export const StudentsPanel = ({ year }) => {
   const load = useCallback(async () => {
     const { data } = await api.get("/admin/students/summary");
     setCounts(data);
-    if (cls) setRows((await api.get("/admin/students", { params: { class_name: cls } })).data);
-  }, [cls]);
+    if (view !== "class") setRows((await api.get("/admin/students", { params: view === "all" ? {} : { grade: view } })).data);
+    else if (cls) setRows((await api.get("/admin/students", { params: { class_name: cls } })).data);
+  }, [cls, view]);
   useEffect(() => { load(); }, [load]);
 
   const downloadTemplate = async () => {
@@ -74,7 +92,8 @@ export const StudentsPanel = ({ year }) => {
           <input ref={fileRef} type="file" accept=".xlsx" className="hidden" onChange={upload} data-testid="upload-students-input" />
           <Button className="bg-[#0F2C59] hover:bg-[#163B72]" onClick={() => setDialog({})} data-testid="add-student-btn"><Plus className="h-4 w-4 mr-1" />Tambah Murid</Button>
         </div>
-        <ClassTabs classes={classes} counts={counts} value={cls} onChange={setCls} />
+        <ViewTabs value={view} onChange={setView} counts={counts} />
+        {view === "class" && <ClassTabs classes={classes} counts={counts} value={cls} onChange={setCls} />}
       </div>
       <div className="overflow-x-auto">
         <Table>
@@ -83,7 +102,7 @@ export const StudentsPanel = ({ year }) => {
             <TableHead>Agama</TableHead><TableHead>NISN</TableHead><TableHead>Kelas</TableHead><TableHead className="text-right">Aksi</TableHead>
           </TableRow></TableHeader>
           <TableBody>
-            {rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-[#64748B] py-10" data-testid="students-empty">Belum ada murid di kelas {cls}</TableCell></TableRow>}
+            {rows.length === 0 && <TableRow><TableCell colSpan={7} className="text-center text-[#64748B] py-10" data-testid="students-empty">{view === "class" ? `Belum ada murid di kelas ${cls}` : "Belum ada murid"}</TableCell></TableRow>}
             {rows.map((s) => (
               <TableRow key={s.id} data-testid={`student-row-${s.id}`}>
                 <TableCell>{s.no}</TableCell>

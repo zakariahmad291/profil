@@ -32,6 +32,8 @@ Guru SMPN 37, Admin sekolah
 - Guru: Input Nilai (/guru/nilai): semester, mapel-kelas dari profil, formatif/sumatif + deskripsi, label otomatis F#/S# (renumber on delete), input manual & paste (kolom/baris), validasi 0-100 atau karakter non-angka, Clear — grades.py
 - Tested iteration_3; route-shadowing bug on /admin/students fixed and verified via curl
 
+- Data Murid: pilihan tampilan Per Kelas / Seluruh Kelas 7 / 8 / 9 / Semua Kelas (2026-10-16)
+
 ## Backlog
 - P1: Input nilai, raport, leger (next phases)
 - P1: Admin change own PIN from UI

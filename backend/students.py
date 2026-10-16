@@ -99,10 +99,12 @@ async def student_template(_=Depends(require_admin)):
 
 
 @api.get("/admin/students")
-async def list_students(class_name: Optional[str] = None, profile=Depends(require_admin)):
+async def list_students(class_name: Optional[str] = None, grade: Optional[str] = None, profile=Depends(require_admin)):
     q = {"year": profile["year"]}
     if class_name:
         q["class_name"] = class_name
+    elif grade:
+        q["class_name"] = {"$regex": f"^{re.escape(grade)}(?!\\d)"}
     docs = await db.students.find(q).sort([("class_name", 1), ("no", 1), ("name", 1)]).to_list(5000)
     return [student_out(Student.from_mongo(d)) for d in docs]
 
