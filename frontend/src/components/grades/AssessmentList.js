@@ -21,7 +21,7 @@ const NewAssessmentDialog = ({ open, onClose, context, onCreated }) => {
     setBusy(true);
     try {
       const { data } = await api.post("/grades/assessments", { ...context, type, description: desc });
-      toast.success(`Penilaian ${data.label} dibuat`);
+      toast.success(`Penilaian ${data.label} dibuat${data.also_in?.length ? `, juga muncul di kelas ${data.also_in.join(", ")}` : ""}`);
       setType(""); setDesc(""); onCreated(data);
     } catch (err) { toast.error(errMsg(err)); } finally { setBusy(false); }
   };

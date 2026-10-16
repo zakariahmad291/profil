@@ -34,6 +34,8 @@ Guru SMPN 37, Admin sekolah
 
 - Data Murid: pilihan tampilan Per Kelas / Seluruh Kelas 7 / 8 / 9 / Semua Kelas (2026-10-16)
 
+- Input nilai: penilaian baru otomatis dibuat juga di kelas selevel (mapel sama, diampu guru yang sama) via group_id; edit deskripsi & hapus ikut tersinkron (2026-10-16)
+
 ## Backlog
 - P1: Input nilai, raport, leger (next phases)
 - P1: Admin change own PIN from UI

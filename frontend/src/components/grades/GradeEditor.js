@@ -61,7 +61,7 @@ export const GradeEditor = ({ assessment, students, onChanged }) => {
   };
 
   const remove = async () => {
-    if (!window.confirm(`Hapus penilaian ${assessment.label} beserta seluruh nilainya? Label lain akan diurutkan ulang.`)) return;
+    if (!window.confirm(`Hapus penilaian ${assessment.label} beserta seluruh nilainya? Penilaian yang sama di kelas lain yang selevel juga ikut terhapus, dan label lain akan diurutkan ulang.`)) return;
     try { await api.delete(`/grades/assessments/${assessment.id}`); toast.success("Penilaian dihapus"); onChanged(); } catch (e) { toast.error(errMsg(e)); }
   };
 

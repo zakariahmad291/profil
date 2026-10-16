@@ -23,6 +23,7 @@ class Assessment(BaseDocument):
     label: str
     description: str
     scores: Dict[str, str] = {}
+    group_id: Optional[str] = None
     created_at: str
 
 
@@ -70,6 +71,25 @@ async def check_access(profile, subject, class_name):
         raise HTTPException(403, "Anda tidak mengampu mapel/kelas ini")
 
 
+def grade_level(class_name):
+    m = re.match(r"^\d+", class_name)
+    return m.group(0) if m else class_name
+
+
+async def sibling_classes(profile, subject, class_name):
+    if profile["role"] == "admin":
+        return []
+    a = await db.assignments.find_one({"teacher_id": profile["pid"], "year": profile["year"]})
+    classes = next((t["classes"] for t in (a or {}).get("teaching", []) if t["subject"] == subject), [])
+    return [c for c in classes if c != class_name and grade_level(c) == grade_level(class_name)]
+
+
+async def group_members(a: "Assessment"):
+    if not a.group_id:
+        return [a]
+    return [Assessment.from_mongo(d) for d in await db.assessments.find({"group_id": a.group_id, "year": a.year}).to_list(100)]
+
+
 def assessment_out(a: Assessment):
     return {"id": a.id, "semester": a.semester, "subject": a.subject, "class_name": a.class_name, "type": a.type,
             "label": a.label, "description": a.description, "scores": a.scores}
@@ -107,15 +127,19 @@ async def create_assessment(body: AssessmentIn, profile=Depends(require_profile)
     await check_access(profile, body.subject, body.class_name)
     if not await db.students.find_one({"year": profile["year"], "class_name": body.class_name}):
         raise HTTPException(400, f"Daftar murid kelas {body.class_name} belum diinput oleh admin")
-    q = {"year": profile["year"], "semester": body.semester, "subject": body.subject,
-         "class_name": body.class_name, "type": body.type}
-    last = await db.assessments.find_one(q, sort=[("seq", -1)])
-    seq = (last["seq"] + 1) if last else 1
-    a = Assessment(**q, seq=seq, label=f"{'F' if body.type == 'formatif' else 'S'}{seq}",
-                   description=body.description, created_at=now_iso())
-    res = await db.assessments.insert_one(a.to_mongo())
-    a.id = str(res.inserted_id)
-    return assessment_out(a)
+    group_id = str(ObjectId())
+    created = []
+    for cls in [body.class_name] + await sibling_classes(profile, body.subject, body.class_name):
+        q = {"year": profile["year"], "semester": body.semester, "subject": body.subject,
+             "class_name": cls, "type": body.type}
+        last = await db.assessments.find_one(q, sort=[("seq", -1)])
+        seq = (last["seq"] + 1) if last else 1
+        a = Assessment(**q, seq=seq, label=f"{'F' if body.type == 'formatif' else 'S'}{seq}",
+                       description=body.description, group_id=group_id, created_at=now_iso())
+        res = await db.assessments.insert_one(a.to_mongo())
+        a.id = str(res.inserted_id)
+        created.append(a)
+    return {**assessment_out(created[0]), "also_in": [a.class_name for a in created[1:]]}
 
 
 @api.put("/grades/assessments/{aid}")
@@ -125,7 +149,8 @@ async def update_assessment(aid: str, body: AssessmentUpdate, profile=Depends(re
     if body.description is not None:
         if not body.description.strip():
             raise HTTPException(400, "Deskripsi wajib diisi")
-        upd["description"] = body.description.strip()
+        await db.assessments.update_many({"_id": {"$in": [ObjectId(m.id) for m in await group_members(a)]}},
+                                         {"$set": {"description": body.description.strip()}})
     if body.scores is not None:
         valid_ids = {s.id for s in await class_students(profile["year"], a.class_name)}
         upd["scores"] = {sid: clean_score(v) for sid, v in body.scores.items() if sid in valid_ids and clean_score(v) != ""}
@@ -137,6 +162,8 @@ async def update_assessment(aid: str, body: AssessmentUpdate, profile=Depends(re
 @api.delete("/grades/assessments/{aid}")
 async def delete_assessment(aid: str, profile=Depends(require_profile)):
     a = await get_assessment(aid, profile)
-    await db.assessments.delete_one({"_id": ObjectId(a.id)})
-    await renumber(a.year, a.semester, a.subject, a.class_name, a.type)
-    return {"ok": True}
+    members = await group_members(a)
+    await db.assessments.delete_many({"_id": {"$in": [ObjectId(m.id) for m in members]}})
+    for m in members:
+        await renumber(m.year, m.semester, m.subject, m.class_name, m.type)
+    return {"ok": True, "classes": [m.class_name for m in members]}
