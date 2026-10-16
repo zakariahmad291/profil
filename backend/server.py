@@ -515,6 +515,9 @@ async def startup():
             await db.master.insert_many([MasterItem(kind=kind, name=n, order=i).to_mongo() for i, n in enumerate(names)])
 
 
+import students  # noqa: E402,F401
+import grades  # noqa: E402,F401
+
 app.include_router(api)
 app.add_middleware(
     CORSMiddleware,

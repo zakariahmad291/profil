@@ -7,6 +7,7 @@ import YearPage from "@/pages/YearPage";
 import ProfilePickerPage from "@/pages/ProfilePickerPage";
 import TeacherDashboard from "@/pages/TeacherDashboard";
 import AdminPage from "@/pages/AdminPage";
+import GradesPage from "@/pages/GradesPage";
 
 const Loading = () => (
   <div className="min-h-screen grid place-items-center text-[#0F2C59]" data-testid="app-loading">Memuat...</div>
@@ -49,6 +50,7 @@ function App() {
           <Route path="/tahun-ajaran" element={<Guard need="year"><YearPage /></Guard>} />
           <Route path="/profil" element={<Guard need="profile"><ProfilePickerPage /></Guard>} />
           <Route path="/guru" element={<Guard need="teacher"><TeacherDashboard /></Guard>} />
+          <Route path="/guru/nilai" element={<Guard need="teacher"><GradesPage /></Guard>} />
           <Route path="/admin" element={<Guard need="admin"><AdminPage /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

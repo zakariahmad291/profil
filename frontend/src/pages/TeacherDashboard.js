@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Pencil, BookOpen, School, Star, AlertTriangle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { Pencil, BookOpen, School, Star, AlertTriangle, ClipboardList } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppHeader, yearLabel } from "@/components/AppHeader";
@@ -24,6 +25,7 @@ const Tags = ({ items }) => (
 export default function TeacherDashboard() {
   const { profile, year, loadProfile } = useApp();
   const [editing, setEditing] = useState(false);
+  const nav = useNavigate();
   const a = profile.assignment;
 
   const save = async (payload) => {
@@ -43,6 +45,11 @@ export default function TeacherDashboard() {
             <h1 className="font-heading text-3xl sm:text-4xl font-extrabold tracking-tight mt-2" data-testid="teacher-name">{profile.name}</h1>
             <p className="text-white/75 mt-2 font-mono-pin" data-testid="teacher-nip">NIP {profile.nip}</p>
           </div>
+          {a && (
+            <Button onClick={() => nav("/guru/nilai")} className="bg-white text-[#0F2C59] hover:bg-white/90" data-testid="open-grades-btn">
+              <ClipboardList className="h-4 w-4 mr-2" />Input Nilai
+            </Button>
+          )}
           <Button onClick={() => setEditing(true)} className="bg-[#D97706] hover:bg-[#B45309] text-white" data-testid="edit-profile-btn">
             <Pencil className="h-4 w-4 mr-2" />{a ? "Edit Profil" : "Lengkapi Data"}
           </Button>

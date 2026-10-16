@@ -2,6 +2,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AppHeader, yearLabel } from "@/components/AppHeader";
 import { TeachersTable } from "@/components/admin/TeachersTable";
 import { MasterList } from "@/components/admin/MasterList";
+import { StudentsPanel } from "@/components/admin/StudentsPanel";
 import { useApp } from "@/context/AppContext";
 
 export default function AdminPage() {
@@ -15,10 +16,12 @@ export default function AdminPage() {
         <Tabs defaultValue="teachers" className="mt-10">
           <TabsList className="bg-white border border-[#E2E8F0]">
             <TabsTrigger value="teachers" data-testid="tab-teachers">Data Guru</TabsTrigger>
+            <TabsTrigger value="students" data-testid="tab-students">Data Murid</TabsTrigger>
             <TabsTrigger value="classes" data-testid="tab-classes">Kelas</TabsTrigger>
             <TabsTrigger value="subjects" data-testid="tab-subjects">Mata Pelajaran</TabsTrigger>
           </TabsList>
           <TabsContent value="teachers" className="mt-6"><TeachersTable year={year} /></TabsContent>
+          <TabsContent value="students" className="mt-6"><StudentsPanel year={year} /></TabsContent>
           <TabsContent value="classes" className="mt-6"><MasterList kind="classes" title="Daftar Kelas" /></TabsContent>
           <TabsContent value="subjects" className="mt-6"><MasterList kind="subjects" title="Daftar Mata Pelajaran" /></TabsContent>
         </Tabs>
