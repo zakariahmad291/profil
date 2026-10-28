@@ -1,8 +1,13 @@
+import io
 import re
 from typing import Dict, Literal, Optional
 
+import openpyxl
 from bson import ObjectId
 from fastapi import Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, field_validator
 
 from server import api, db, BaseDocument, require_profile, now_iso
@@ -167,3 +172,59 @@ async def delete_assessment(aid: str, profile=Depends(require_profile)):
     for m in members:
         await renumber(m.year, m.semester, m.subject, m.class_name, m.type)
     return {"ok": True, "classes": [m.class_name for m in members]}
+
+
+@api.get("/grades/recap/export")
+async def export_recap(semester: Semester, subject: str, class_name: str, profile=Depends(require_profile)):
+    await check_access(profile, subject, class_name)
+    students = await class_students(profile["year"], class_name)
+    docs = await db.assessments.find({"year": profile["year"], "semester": semester, "subject": subject,
+                                      "class_name": class_name}).sort("seq", 1).to_list(500)
+    items = [Assessment.from_mongo(d) for d in docs]
+    groups = [("Formatif", [a for a in items if a.type == "formatif"]), ("Sumatif", [a for a in items if a.type == "sumatif"])]
+
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Rekap Nilai"
+    ws.append([f"Rekap Nilai {subject} — Kelas {class_name} — Semester {semester.capitalize()} — TA {profile['year'].replace('-', '/')}"])
+    ws.cell(row=1, column=1).font = Font(bold=True, size=12)
+    head_fill, bold, center = PatternFill("solid", fgColor="0F2C59"), Font(bold=True, color="FFFFFF"), Alignment(horizontal="center", vertical="center")
+    thin = Side(style="thin", color="94A3B8")
+    border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    ws.cell(row=3, column=1, value="No")
+    ws.cell(row=3, column=2, value="Nama Murid")
+    ws.merge_cells(start_row=3, start_column=1, end_row=4, end_column=1)
+    ws.merge_cells(start_row=3, start_column=2, end_row=4, end_column=2)
+    col, cols = 3, []
+    for title, lst in groups:
+        labels = [a.label for a in lst] or ["-"]
+        ws.cell(row=3, column=col, value=title)
+        if len(labels) > 1:
+            ws.merge_cells(start_row=3, start_column=col, end_row=3, end_column=col + len(labels) - 1)
+        for i, lbl in enumerate(labels):
+            ws.cell(row=4, column=col + i, value=lbl)
+            cols.append(lst[i] if lst else None)
+        col += len(labels)
+    for r in (3, 4):
+        for c in range(1, col):
+            cell = ws.cell(row=r, column=c)
+            cell.fill, cell.font, cell.alignment, cell.border = head_fill, bold, center, border
+    for i, s in enumerate(students, start=1):
+        row = [i, s.name] + [(a.scores.get(s.id, "") if a else "") for a in cols]
+        row = [float(v.replace(",", ".")) if isinstance(v, str) and NUM_RE.match(v) else v for v in row]
+        ws.append(row)
+        for c in range(1, col):
+            cell = ws.cell(row=4 + i, column=c)
+            cell.border = border
+            if c != 2:
+                cell.alignment = Alignment(horizontal="center")
+    ws.column_dimensions["A"].width = 6
+    ws.column_dimensions["B"].width = 36
+    for c in range(3, col):
+        ws.column_dimensions[get_column_letter(c)].width = 8
+    buf = io.BytesIO()
+    wb.save(buf)
+    buf.seek(0)
+    fname = re.sub(r"[^A-Za-z0-9]+", "_", f"Rekap_{subject}_{class_name}_{semester}").strip("_") + ".xlsx"
+    return StreamingResponse(buf, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                             headers={"Content-Disposition": f'attachment; filename="{fname}"'})

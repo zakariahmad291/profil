@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { AppHeader, yearLabel } from "@/components/AppHeader";
 import { AssessmentList } from "@/components/grades/AssessmentList";
 import { GradeEditor } from "@/components/grades/GradeEditor";
+import { RecapTable } from "@/components/grades/RecapTable";
 import { useApp } from "@/context/AppContext";
 import { api, errMsg } from "@/lib/api";
 
@@ -20,6 +21,7 @@ export default function GradesPage() {
   const [sheet, setSheet] = useState(null);
   const [error, setError] = useState("");
   const [selected, setSelected] = useState(null);
+  const [mode, setMode] = useState("input");
   const current = combos.find((c) => c.key === combo);
 
   const load = useCallback(async (keepId) => {
@@ -74,6 +76,16 @@ export default function GradesPage() {
           </div>
         )}
         {sheet && sheet.students.length > 0 && (
+          <div className="space-y-6">
+          <div className="inline-flex gap-1 rounded-lg border border-[#E2E8F0] bg-white p-1" data-testid="grades-mode-switch">
+            {[["input", "Input Nilai"], ["recap", "Rekap Nilai"]].map(([id, label]) => (
+              <button key={id} onClick={() => setMode(id)} data-testid={`grades-mode-${id}`}
+                className={`rounded-md px-4 py-1.5 text-sm font-semibold transition-colors ${mode === id ? "bg-[#0F2C59] text-white" : "text-[#64748B] hover:text-[#0F2C59]"}`}>{label}</button>
+            ))}
+          </div>
+          {mode === "recap" ? (
+            <RecapTable students={sheet.students} assessments={sheet.assessments} context={{ semester, subject: current.subject, class_name: current.class_name }} />
+          ) : (
           <div className="grid lg:grid-cols-[300px_1fr] gap-6 items-start">
             <AssessmentList assessments={sheet.assessments} selected={selected} onSelect={setSelected}
               context={{ semester, ...current }} onCreated={(a) => load(a.id)} />
@@ -82,6 +94,8 @@ export default function GradesPage() {
             ) : (
               <div className="rounded-xl border border-dashed border-[#CBD5E1] p-10 text-center text-[#64748B]" data-testid="grades-empty">Belum ada penilaian. Klik "Tambah Penilaian" untuk mulai.</div>
             )}
+          </div>
+          )}
           </div>
         )}
       </main>
