@@ -36,6 +36,8 @@ Guru SMPN 37, Admin sekolah
 
 - Input nilai: penilaian baru otomatis dibuat juga di kelas selevel (mapel sama, diampu guru yang sama) via group_id; edit deskripsi & hapus ikut tersinkron (2026-10-16)
 
+- Rekap nilai (guru: mode Rekap di Input Nilai; admin: tab Rekap Nilai) + unduh Excel header 2 baris Formatif/Sumatif (2026-10-16)
+
 ## Backlog
 - P1: Input nilai, raport, leger (next phases)
 - P1: Admin change own PIN from UI

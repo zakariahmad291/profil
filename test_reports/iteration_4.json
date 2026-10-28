@@ -1,0 +1,26 @@
+{
+  "summary": "Iteration 4: Rekap Nilai (grade recap) feature. Backend: new tests/test_recap.py, 7/7 pass. It covers sheet data after input, Excel export layout, an empty semester, a semester with only sumatif, teacher 403 on 3 combos the teacher does not teach (both sheet and export), admin export for any subject/class, 422 for a bad semester and 401 without auth. Excel layout is correct: row 1 is the title; row 3 is No, Nama Murid, Formatif, Sumatif; A3:A4 and B3:B4 are merged and Formatif is merged across its columns (C3:D3); row 4 is F1 F2 S1; data rows hold numbers (75,5 becomes 75.5), '-' stays a string and empty scores are blank; when a type has no assessments its sub-column shows '-'. Frontend, teacher /guru/nilai: grades-mode-switch toggles input/recap. The recap shows No 1..n, the names, Formatif colspan=2 with F1/F2 and Sumatif colspan=1 with S1, and values match the input exactly. Genap with no assessments shows '-' sub-headers. Download gives Rekap_Prakarya_TEST9Z_ganjil.xlsx. Regression passed: creating F3 in input mode and saving scores, after which the recap immediately shows an F3 column with the saved values. Admin: tab-recap with the semester/subject/class selects renders RecapTable for TEST9Z and for real classes (read-only, Informatika 7A has 36 rows), and download works.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "AdminRecap", "issues": ["While a new combination loads, the previous sheet stays rendered under the new context label, and there is no loading state or request-race guard. Fast switching of the selects could show another class's data under the new label (minor)."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_recap.py", "/app/backend/tests/recap_seed.py", "/app/backend/tests/seed_ui_iter4.py", "/app/test_reports/pytest/pytest_results_iter4.xml"],
+  "action_items": ["Optional: in AdminRecap, clear the sheet or show a loader when ctx changes, and ignore stale responses."],
+  "critical_code_review_comments": [
+    "export_recap sorts only by seq and splits by type in Python, which is correct. The Excel file stores '75,5' as the float 75.5 while the UI shows '75,5'; this is acceptable.",
+    "The admin subject/class selects list every master combination, including ones nobody teaches; an empty recap is shown, which is fine.",
+    "The Excel title uses an em dash; the filename is sanitized."
+  ],
+  "updated_files": ["/app/backend/tests/test_recap.py", "/app/backend/tests/recap_seed.py", "/app/backend/tests/seed_ui_iter4.py"],
+  "success_rate": {"backend": "100% (7/7)", "frontend": "100%"},
+  "test_credentials": "guru37JUARA / @123Smp37; admin PIN 012569; TEST teacher TEST_RecapGuru PIN 246802 (created and deleted)",
+  "seed_data_creation": "Created and then fully removed the TEST9Z class, 3 TEST_ students, the TEST_RecapGuru teacher (Prakarya TEST9Z) and its assessments. After cleanup the DB is back to 854 students, 10 real assessments and 0 TEST teachers/classes. Real data was only read.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "The DB holds REAL data; use tests/recap_seed.py (setup/cleanup) and keep everything in the TEST9Z class. Run `python -m pytest tests/test_recap.py -n 0`; it cleans up after itself. For UI, run seed_ui_iter4.py (it prints the teacher id) and run `python recap_seed.py cleanup` afterwards.",
+  "rca of the issue": "N/A"
+}

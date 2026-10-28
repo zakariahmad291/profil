@@ -29,8 +29,12 @@ export const AdminRecap = () => {
 
   useEffect(() => {
     if (!ready) return;
-    setError("");
-    api.get("/grades/sheet", { params: ctx }).then(({ data }) => setSheet(data)).catch((e) => { setSheet(null); setError(errMsg(e)); });
+    let alive = true;
+    setError(""); setSheet(null);
+    api.get("/grades/sheet", { params: ctx })
+      .then(({ data }) => { if (alive) setSheet(data); })
+      .catch((e) => { if (alive) { setSheet(null); setError(errMsg(e)); } });
+    return () => { alive = false; };
   }, [ctx, ready]);
 
   const opts = (list) => list.map((x) => ({ value: x, label: x }));
