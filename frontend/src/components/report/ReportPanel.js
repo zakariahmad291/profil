@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Download, Printer, FileText } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ClassSemesterPicker } from "@/components/report/ClassSemesterPicker";
+import { StudentNoteRow } from "@/components/report/StudentNoteRow";
 import { api, errMsg } from "@/lib/api";
 import { fetchFile } from "@/lib/download";
 
@@ -68,6 +69,7 @@ export const ReportPanel = ({ fixedClass }) => {
               <div className="mr-auto">
                 <h3 className="font-heading text-xl font-semibold text-[#1E3A8A]">Cetak & Unduh Raport</h3>
                 <p className="text-sm text-[#64748B]">Kelas {cls} · {cfg.students.length} murid · Wali kelas: {cfg.homeroom?.name || "belum ditentukan"}</p>
+                <p className="text-xs text-[#64748B] mt-1">Isi ketidakhadiran (S = Sakit, I = Izin, A = Alfa) dan catatan wali kelas per murid. Tersimpan otomatis.</p>
               </div>
               <Button variant="outline" disabled={!!busy || !cfg.students.length} onClick={() => run("print-all", {}, true)} data-testid="report-print-class-btn"><Printer className="h-4 w-4 mr-1" />Cetak Satu Kelas</Button>
               <Button disabled={!!busy || !cfg.students.length} onClick={() => run("all", {})} className="bg-[#059669] hover:bg-[#047857] text-white" data-testid="report-download-class-btn"><Download className="h-4 w-4 mr-1" />{busy === "all" ? "Menyiapkan..." : "Unduh PDF Satu Kelas"}</Button>
@@ -75,14 +77,8 @@ export const ReportPanel = ({ fixedClass }) => {
             <ul className="divide-y divide-[#F1F5F9]">
               {cfg.students.length === 0 && <li className="p-5 text-[#64748B]" data-testid="report-no-students">Belum ada murid di kelas ini</li>}
               {cfg.students.map((st, i) => (
-                <li key={st.id} className="flex items-center gap-3 px-5 py-2.5" data-testid={`report-student-${i + 1}`}>
-                  <span className="w-8 text-[#64748B]">{i + 1}</span>
-                  <span className="mr-auto font-medium text-[#0F172A]">{st.name}</span>
-                  <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => run(`p-${st.id}`, { student_id: st.id }, true)} data-testid={`report-print-student-${i + 1}`}><Printer className="h-4 w-4" /></Button>
-                  <Button size="sm" variant="ghost" disabled={!!busy} onClick={() => run(st.id, { student_id: st.id })} data-testid={`report-download-student-${i + 1}`}>
-                    {busy === st.id ? "..." : <><FileText className="h-4 w-4 mr-1" />PDF</>}
-                  </Button>
-                </li>
+                <StudentNoteRow key={`${semester}-${st.id}`} st={st} idx={i + 1} ctx={{ semester, class_name: cls }} initial={cfg.notes[st.id]} busy={!!busy}
+                  onPrint={() => run(`p-${st.id}`, { student_id: st.id }, true)} onDownload={() => run(st.id, { student_id: st.id })} />
               ))}
             </ul>
           </section>

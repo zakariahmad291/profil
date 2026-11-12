@@ -1,7 +1,7 @@
 import base64
 import io
 from datetime import date
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 import openpyxl
 from bson import ObjectId
@@ -28,10 +28,14 @@ from grades import Assessment, Semester, NUM_RE, assessment_out
 MONTHS = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober",
           "November", "Desember"]
 DEFAULT_SETTINGS = {
-    "province": "DKI JAKARTA", "agency": "DINAS PENDIDIKAN", "school_name": "SMP NEGERI 37 JAKARTA",
-    "address": "", "other_info": "", "title": "LAPORAN HASIL BELAJAR", "year_label": "",
-    "place": "Jakarta", "issue_date": "", "principal_name": "", "principal_nip": "", "logo": None,
+    "province": "DAERAH KHUSUS IBUKOTA JAKARTA", "agency": "DINAS PENDIDIKAN", "school_name": "SMP Negeri 37 Jakarta",
+    "address": "Jalan Taman Wijaya Kusuma Raya, Pondok Labu, Cilandak, Kode Pos 12450",
+    "other_info": "Telepon: (021) 7695272  Website: www.smpn37jakarta.sch.id  Email: smpn37cilandak@gmail.com",
+    "title": "LAPORAN HASIL BELAJAR TENGAH SEMESTER", "year_label": "",
+    "place": "Jakarta", "issue_date": "", "principal_name": "Triyasih, S.Pd.", "principal_nip": "196805221994122001", "logo": None,
+    "default_kktp": "75", "kktp": {},
 }
+MIN_COLS = 3
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
@@ -47,6 +51,8 @@ class SettingsIn(BaseModel):
     issue_date: str = ""
     principal_name: str = ""
     principal_nip: str = ""
+    default_kktp: str = "75"
+    kktp: Dict[str, str] = {}
 
     @field_validator("issue_date")
     @classmethod
@@ -58,6 +64,16 @@ class SettingsIn(BaseModel):
             except ValueError:
                 raise ValueError("Tanggal penerbitan tidak valid")
         return v
+
+
+class NoteIn(BaseModel):
+    semester: Semester
+    class_name: str
+    student_id: str
+    sick: str = ""
+    permit: str = ""
+    absent: str = ""
+    note: str = ""
 
 
 class SelectionIn(BaseModel):
@@ -125,7 +141,9 @@ async def read_settings(_=Depends(require_profile)):
 
 @api.put("/admin/report/settings")
 async def save_settings(body: SettingsIn, _=Depends(require_admin)):
-    await db.report_settings.update_one({"key": "main"}, {"$set": {k: v.strip() for k, v in body.model_dump().items()}}, upsert=True)
+    data = {k: (v.strip() if isinstance(v, str) else {sk: sv.strip() for sk, sv in v.items() if sv.strip()})
+            for k, v in body.model_dump().items()}
+    await db.report_settings.update_one({"key": "main"}, {"$set": data}, upsert=True)
     return await get_settings()
 
 
@@ -164,7 +182,29 @@ async def report_config(semester: Semester, class_name: str, profile=Depends(req
         subjects.append({"subject": s["subject"], "selected": chosen,
                          "columns": [{"id": c.id, "label": c.label, "description": c.description, "type": c.type} for c in s["columns"]]})
     students = [student_out(s) for s in await class_students(year, class_name)]
-    return {"subjects": subjects, "students": students, "homeroom": await homeroom_teacher(year, class_name)}
+    return {"subjects": subjects, "students": students, "homeroom": await homeroom_teacher(year, class_name),
+            "notes": await notes_map(year, semester, class_name)}
+
+
+async def notes_map(year, semester, class_name):
+    docs = await db.report_notes.find({"year": year, "semester": semester, "class_name": class_name}, {"_id": 0}).to_list(2000)
+    return {d["student_id"]: {k: d.get(k, "") for k in ("sick", "permit", "absent", "note")} for d in docs}
+
+
+@api.put("/report/notes")
+async def save_note(body: NoteIn, profile=Depends(require_profile)):
+    await check_homeroom(profile, body.class_name)
+    if not await db.students.find_one({"_id": ObjectId(body.student_id), "year": profile["year"], "class_name": body.class_name}) \
+            if ObjectId.is_valid(body.student_id) else True:
+        raise HTTPException(404, "Murid tidak ditemukan di kelas ini")
+    for k in ("sick", "permit", "absent"):
+        v = getattr(body, k).strip()
+        if v and not v.isdigit():
+            raise HTTPException(400, "Jumlah ketidakhadiran harus berupa angka")
+    data = {k: getattr(body, k).strip() for k in ("sick", "permit", "absent", "note")}
+    await db.report_notes.update_one({"year": profile["year"], "semester": body.semester, "class_name": body.class_name,
+                                      "student_id": body.student_id}, {"$set": data}, upsert=True)
+    return {"ok": True}
 
 
 @api.put("/report/config")
@@ -182,8 +222,10 @@ def styles():
     return {
         "c": ParagraphStyle("c", alignment=TA_CENTER, **base),
         "cb": ParagraphStyle("cb", alignment=TA_CENTER, **{**base, "fontName": "Helvetica-Bold"}),
-        "school": ParagraphStyle("school", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=15, leading=19),
-        "small": ParagraphStyle("small", alignment=TA_CENTER, fontName="Helvetica", fontSize=8.5, leading=11),
+        "kop": ParagraphStyle("kop", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=11.5, leading=14),
+        "school": ParagraphStyle("school", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=16, leading=20),
+        "small": ParagraphStyle("small", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=8.5, leading=11),
+        "b": ParagraphStyle("b", **{**base, "fontName": "Helvetica-Bold"}),
         "title": ParagraphStyle("title", alignment=TA_CENTER, fontName="Helvetica-Bold", fontSize=13, leading=17),
         "n": ParagraphStyle("n", **base),
         "cell": ParagraphStyle("cell", alignment=TA_CENTER, fontName="Helvetica", fontSize=10, leading=11),
@@ -191,9 +233,9 @@ def styles():
 
 
 def kop(st, s):
-    lines = [Paragraph(esc(f"PEMERINTAH PROVINSI {s['province']}".upper()), st["cb"])] if s["province"] else []
+    lines = [Paragraph(esc(f"PEMERINTAH PROVINSI {s['province']}".upper()), st["kop"])] if s["province"] else []
     if s["agency"]:
-        lines.append(Paragraph(esc(s["agency"].upper()), st["cb"]))
+        lines.append(Paragraph(esc(s["agency"].upper()), st["kop"]))
     lines.append(Paragraph(esc(s["school_name"].upper()), st["school"]))
     for txt in [s["address"], *s["other_info"].splitlines()]:
         if txt.strip():
@@ -203,59 +245,90 @@ def kop(st, s):
         raw = base64.b64decode(s["logo"].split(",", 1)[1])
         w, h = ImageReader(io.BytesIO(raw)).getSize()
         logo = Image(io.BytesIO(raw), width=22 * mm, height=22 * mm * h / w)
-    t = Table([[logo, lines, ""]], colWidths=[28 * mm, 124 * mm, 28 * mm])
-    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (0, 0), (0, 0), "CENTER")]))
-    return [t, Spacer(1, 2 * mm), HRFlowable(width="100%", thickness=2, color=colors.black, spaceAfter=1),
-            HRFlowable(width="100%", thickness=0.6, color=colors.black, spaceAfter=6 * mm)]
+    t = Table([[logo, lines]], colWidths=[26 * mm, 154 * mm]) if logo else Table([[lines]], colWidths=[180 * mm])
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (0, 0), (0, 0), "CENTER"),
+                           ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+    return [t, Spacer(1, 1.5 * mm), HRFlowable(width="100%", thickness=0.8, color=colors.black, spaceAfter=1.2),
+            HRFlowable(width="100%", thickness=0.8, color=colors.black, spaceAfter=4 * mm)]
+
+
+def label_cols(subjects, kind, prefix):
+    seqs = sorted({c.seq for x in subjects for c in x["cols"] if c.type == kind})
+    top = max(seqs + [MIN_COLS])
+    return [f"{prefix}{i}" for i in range(1, top + 1)]
+
+
+def grade_table(st, student, ctx):
+    f_cols, s_cols = ctx["f_cols"], ctx["s_cols"]
+    n = len(f_cols) + len(s_cols)
+    bold = st["cb"]
+    data = [[Paragraph("NO.", bold), Paragraph("MATA PELAJARAN", bold), Paragraph("KKTP", bold), Paragraph("FORMATIF", bold)]
+            + [""] * (len(f_cols) - 1) + [Paragraph("SUMATIF", bold)] + [""] * (len(s_cols) - 1),
+            ["", "", ""] + [Paragraph(lbl, bold) for lbl in f_cols + s_cols]]
+    for i, x in enumerate(ctx["rows"], start=1):
+        by_label = {c.label: esc(c.scores.get(student["id"], "")) for c in x["cols"]}
+        data.append([str(i), Paragraph(esc(x["subject"]), st["n"]), esc(x["kktp"])] + [by_label.get(lbl, "") for lbl in f_cols + s_cols])
+    f_end = 3 + len(f_cols) - 1
+    gt = Table(data, colWidths=[11 * mm, 68 * mm, 15 * mm] + [86 * mm / n] * n)
+    gt.setStyle(TableStyle([
+        ("GRID", (0, 0), (-1, -1), 0.5, colors.black),
+        ("BOX", (0, 0), (-1, -1), 1.2, colors.black),
+        ("LINEBELOW", (0, 1), (-1, 1), 1.2, colors.black),
+        ("SPAN", (0, 0), (0, 1)), ("SPAN", (1, 0), (1, 1)), ("SPAN", (2, 0), (2, 1)),
+        ("SPAN", (3, 0), (f_end, 0)), ("SPAN", (f_end + 1, 0), (-1, 0)),
+        ("ALIGN", (0, 0), (-1, -1), "CENTER"), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("FONTSIZE", (0, 2), (-1, -1), 10),
+        ("TOPPADDING", (0, 0), (-1, -1), 2), ("BOTTOMPADDING", (0, 0), (-1, -1), 3),
+    ]))
+    return gt
+
+
+def attendance_block(st, note):
+    note = note or {}
+    rows = [[Paragraph(f"{i}. {lbl}", st["n"]), Paragraph(":", st["n"]), Paragraph(esc(note.get(k, "") or ""), st["c"]), Paragraph("hari", st["n"])]
+            for i, (k, lbl) in enumerate([("sick", "Sakit"), ("permit", "Izin"), ("absent", "Alfa")], start=1)]
+    att = Table(rows, colWidths=[30 * mm, 4 * mm, 14 * mm, 22 * mm])
+    att.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.2, colors.black), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+                             ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 1)]))
+    cat = Table([[Paragraph(esc(note.get("note", "") or "").replace("\n", "<br/>"), st["n"])]], colWidths=[100 * mm], rowHeights=[18 * mm])
+    cat.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.2, colors.black), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
+    t = Table([[Paragraph("KETIDAKHADIRAN", st["b"]), "", Paragraph("CATATAN WALI KELAS", st["b"])], [att, "", cat]],
+              colWidths=[70 * mm, 10 * mm, 100 * mm])
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0)]))
+    return t
 
 
 def student_page(st, s, student, ctx):
     story = kop(st, s)
-    story += [Paragraph(esc(s["title"] or "LAPORAN HASIL BELAJAR"), st["title"]), Spacer(1, 5 * mm)]
+    story += [Paragraph(esc(s["title"] or "LAPORAN HASIL BELAJAR").upper(), st["title"]),
+              Paragraph(esc(f"TAHUN AJARAN {ctx['year_label']}"), st["title"]), Spacer(1, 4 * mm)]
     ident = [
-        ["Nama Murid", ":", student["name"], "Kelas", ":", ctx["class_name"]],
-        ["NISN", ":", student["nisn"], "Semester", ":", ctx["semester_label"]],
-        ["Nama Sekolah", ":", s["school_name"], "Tahun Ajaran", ":", ctx["year_label"]],
+        ["Nama", ":", student["name"], "NISN", ":", student["nisn"]],
+        ["Kelas", ":", ctx["class_name"], "Semester", ":", ctx["semester_label"]],
     ]
-    it = Table([[Paragraph(esc(str(c)), st["n"]) for c in r] for r in ident], colWidths=[28 * mm, 4 * mm, 70 * mm, 26 * mm, 4 * mm, 48 * mm])
+    it = Table([[Paragraph(esc(str(c)), st["n"]) for c in r] for r in ident], colWidths=[20 * mm, 4 * mm, 86 * mm, 22 * mm, 4 * mm, 44 * mm])
     it.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1),
                             ("LEFTPADDING", (0, 0), (-1, -1), 1), ("RIGHTPADDING", (0, 0), (-1, -1), 1)]))
-    story += [it, Spacer(1, 5 * mm)]
-
-    n = max([len(x["cols"]) for x in ctx["subjects"]] + [1])
-    val_w = 110 * mm / n
-    data = [["No", "Mata Pelajaran", "Nilai"] + [""] * (n - 1)]
-    for i, x in enumerate(ctx["subjects"], start=1):
-        cells = [Paragraph(f"<font size=7 color='#555555'>{c.label}</font><br/>{esc(c.scores.get(student['id'], '')) or '&nbsp;'}", st["cell"]) for c in x["cols"]]
-        data.append([str(i), Paragraph(esc(x["subject"]), st["n"])] + cells + [""] * (n - len(cells)))
-    if not ctx["subjects"]:
-        data.append(["", Paragraph("Belum ada nilai", st["n"])] + [""] * n)
-    gt = Table(data, colWidths=[10 * mm, 60 * mm] + [val_w] * n, repeatRows=1)
-    gt.setStyle(TableStyle([
-        ("GRID", (0, 0), (-1, -1), 0.6, colors.black),
-        ("SPAN", (2, 0), (-1, 0)),
-        ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#E2E8F0")),
-        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-        ("ALIGN", (0, 0), (-1, 0), "CENTER"), ("ALIGN", (0, 1), (0, -1), "CENTER"),
-        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-    ]))
-    story += [gt, Spacer(1, 10 * mm)]
+    story += [it, Spacer(1, 4 * mm), Paragraph("NILAI AKADEMIK", st["b"]), Spacer(1, 1.5 * mm), grade_table(st, student, ctx),
+              Spacer(1, 5 * mm), attendance_block(st, ctx["notes"].get(student["id"])), Spacer(1, 6 * mm)]
 
     wk = ctx["homeroom"] or {"name": "", "nip": ""}
-    dots = "................................"
+    line = "____________________"
     sig = Table([
-        ["", "", Paragraph(esc(", ".join(x for x in [s["place"], fmt_date(s["issue_date"])] if x)), st["c"])],
-        [Paragraph("Orang Tua/Wali", st["c"]), "", Paragraph("Wali Kelas", st["c"])],
+        ["", "", Paragraph(esc(", ".join(x for x in [s["place"], fmt_date(s["issue_date"])] if x)), st["n"])],
+        [Paragraph("Orangtua/Wali Murid", st["n"]), "", Paragraph("Wali Kelas", st["n"])],
         ["", "", ""],
-        [Paragraph(dots, st["c"]), "", Paragraph(f"<b><u>{esc(wk['name']) or dots}</u></b>", st["c"])],
-        ["", "", Paragraph(esc(f"NIP. {wk['nip']}") if wk["nip"] else "", st["c"])],
-    ], colWidths=[60 * mm, 60 * mm, 60 * mm], rowHeights=[None, None, 18 * mm, None, None])
+        [Paragraph(f"<b>{line}</b>", st["n"]), "", Paragraph(f"<b><u>{esc(wk['name'])}</u></b>" if wk["name"] else f"<b>{line}</b>", st["n"])],
+        ["", "", Paragraph(f"<b>NIP. {esc(wk['nip'])}</b>", st["n"])],
+    ], colWidths=[75 * mm, 45 * mm, 60 * mm], rowHeights=[None, None, 13 * mm, None, None])
+    sig.setStyle(TableStyle([("LEFTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
     head = Table([
-        [Paragraph("Mengetahui,", st["c"])], [Paragraph("Kepala Sekolah", st["c"])], [""],
-        [Paragraph(f"<b><u>{esc(s['principal_name']) or dots}</u></b>", st["c"])],
-        [Paragraph(esc(f"NIP. {s['principal_nip']}") if s["principal_nip"] else "", st["c"])],
-    ], colWidths=[80 * mm], rowHeights=[None, None, 18 * mm, None, None])
-    story.append(KeepTogether([sig, Spacer(1, 4 * mm), head]))
+        [Paragraph("Mengetahui,", st["c"])], [Paragraph(esc(f"Kepala {s['school_name']}"), st["c"])], [""],
+        [Paragraph(f"<b>{esc(s['principal_name']) or line}</b>", st["c"])],
+        [Paragraph(f"<b>NIP. {esc(s['principal_nip'])}</b>", st["c"])],
+    ], colWidths=[90 * mm], rowHeights=[None, None, 13 * mm, None, None])
+    head.setStyle(TableStyle([("TOPPADDING", (0, 0), (-1, -1), 1), ("BOTTOMPADDING", (0, 0), (-1, -1), 1)]))
+    story.append(KeepTogether([sig, head]))
     return story
 
 
@@ -272,15 +345,17 @@ async def report_pdf(semester: Semester, class_name: str, student_id: Optional[s
     if not students:
         raise HTTPException(400, "Belum ada murid di kelas ini")
     sel = await selections(year, semester, class_name)
-    subjects = []
-    for x in await subject_columns(year, semester, class_name):
-        chosen = sel.get(x["subject"])
-        cols = [c for c in x["columns"] if chosen is None or c.id in chosen]
-        if cols:
-            subjects.append({"subject": x["subject"], "cols": cols})
-    ctx = {"class_name": class_name, "semester_label": "1 (Ganjil)" if semester == "ganjil" else "2 (Genap)",
-           "year_label": s["year_label"] or year.replace("-", "/"), "subjects": subjects,
-           "homeroom": await homeroom_teacher(year, class_name)}
+    graded = {x["subject"]: x["columns"] for x in await subject_columns(year, semester, class_name)}
+    names = await master_names("subject")
+    rows = []
+    for subj in names + [x for x in graded if x not in names]:
+        chosen = sel.get(subj)
+        cols = [c for c in graded.get(subj, []) if chosen is None or c.id in chosen]
+        rows.append({"subject": subj, "cols": cols, "kktp": s["kktp"].get(subj) or s["default_kktp"]})
+    ctx = {"class_name": class_name, "semester_label": "Ganjil" if semester == "ganjil" else "Genap",
+           "year_label": s["year_label"] or year.replace("-", "/"), "rows": rows,
+           "f_cols": label_cols(rows, "formatif", "F"), "s_cols": label_cols(rows, "sumatif", "S"),
+           "notes": await notes_map(year, semester, class_name), "homeroom": await homeroom_teacher(year, class_name)}
     st = styles()
     story = []
     for i, stu in enumerate(students):
@@ -288,7 +363,7 @@ async def report_pdf(semester: Semester, class_name: str, student_id: Optional[s
             story.append(PageBreak())
         story += student_page(st, s, stu, ctx)
     buf = io.BytesIO()
-    SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=12 * mm, bottomMargin=12 * mm,
+    SimpleDocTemplate(buf, pagesize=A4, leftMargin=15 * mm, rightMargin=15 * mm, topMargin=10 * mm, bottomMargin=8 * mm,
                       title=f"Raport {class_name}").build(story)
     buf.seek(0)
     name = f"Raport_{class_name}_{semester}" + (f"_{students[0]['name']}" if student_id else "")

@@ -23,6 +23,10 @@ export const ReportSettings = () => {
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
+  const [subjects, setSubjects] = useState([]);
+  useEffect(() => {
+    api.get("/master").then(({ data }) => setSubjects(data.subjects.map((s) => s.name)));
+  }, []);
   useEffect(() => {
     let alive = true;
     api.get("/report/settings").then(({ data }) => { if (alive) setF((cur) => cur || data); });
@@ -84,6 +88,25 @@ export const ReportSettings = () => {
       <div className="space-y-2">
         <Label>Informasi Sekolah Lainnya</Label>
         <Textarea rows={3} value={f.other_info || ""} placeholder="cth. Telp. (021) xxxx · Email · Website · NPSN (satu baris per info)" onChange={(e) => set("other_info", e.target.value)} data-testid="report-setting-other_info" />
+      </div>
+      <div className="space-y-3">
+        <div>
+          <div className="font-semibold text-[#0F172A]">KKTP per Mata Pelajaran</div>
+          <p className="text-xs text-[#64748B]">Kosongkan untuk memakai KKTP default.</p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Label className="w-40">KKTP Default</Label>
+          <Input className="w-24 text-center" value={f.default_kktp || ""} onChange={(e) => set("default_kktp", e.target.value)} data-testid="report-setting-default_kktp" />
+        </div>
+        <div className="grid sm:grid-cols-2 gap-x-6 gap-y-2">
+          {subjects.map((s) => (
+            <div key={s} className="flex items-center gap-3">
+              <span className="flex-1 text-sm text-[#334155]">{s}</span>
+              <Input className="w-20 h-9 text-center" placeholder={f.default_kktp || "75"} value={(f.kktp || {})[s] || ""}
+                onChange={(e) => set("kktp", { ...(f.kktp || {}), [s]: e.target.value })} data-testid={`report-kktp-${s.replace(/[^a-zA-Z0-9]+/g, "-").toLowerCase()}`} />
+            </div>
+          ))}
+        </div>
       </div>
       <Button type="submit" disabled={busy} className="bg-[#0F2C59] hover:bg-[#163B72]" data-testid="report-settings-save-btn"><Save className="h-4 w-4 mr-1" />{busy ? "Menyimpan..." : "Simpan Pengaturan"}</Button>
     </form>
