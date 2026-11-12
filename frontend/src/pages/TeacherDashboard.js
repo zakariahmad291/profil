@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Pencil, BookOpen, School, Star, AlertTriangle, ClipboardList } from "lucide-react";
+import { Pencil, BookOpen, School, Star, AlertTriangle, ClipboardList, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppHeader, yearLabel } from "@/components/AppHeader";
@@ -48,6 +48,11 @@ export default function TeacherDashboard() {
           {a && (
             <Button onClick={() => nav("/guru/nilai")} className="bg-white text-[#0F2C59] hover:bg-white/90" data-testid="open-grades-btn">
               <ClipboardList className="h-4 w-4 mr-2" />Input Nilai
+            </Button>
+          )}
+          {a?.is_homeroom && (
+            <Button onClick={() => nav("/guru/wali")} className="bg-white text-[#0F2C59] hover:bg-white/90" data-testid="open-homeroom-btn">
+              <FileText className="h-4 w-4 mr-2" />Raport & Leger
             </Button>
           )}
           <Button onClick={() => setEditing(true)} className="bg-[#D97706] hover:bg-[#B45309] text-white" data-testid="edit-profile-btn">

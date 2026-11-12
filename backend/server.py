@@ -447,6 +447,7 @@ async def admin_delete_teacher(tid: str, _=Depends(require_admin)):
 
 import students  # noqa: E402,F401  (must register before generic /admin/{path_kind} routes)
 import grades  # noqa: E402,F401
+import report  # noqa: E402,F401
 
 
 def kind_of(path_kind):

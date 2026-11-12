@@ -8,6 +8,7 @@ import ProfilePickerPage from "@/pages/ProfilePickerPage";
 import TeacherDashboard from "@/pages/TeacherDashboard";
 import AdminPage from "@/pages/AdminPage";
 import GradesPage from "@/pages/GradesPage";
+import HomeroomPage from "@/pages/HomeroomPage";
 
 const Loading = () => (
   <div className="min-h-screen grid place-items-center text-[#0F2C59]" data-testid="app-loading">Memuat...</div>
@@ -51,6 +52,7 @@ function App() {
           <Route path="/profil" element={<Guard need="profile"><ProfilePickerPage /></Guard>} />
           <Route path="/guru" element={<Guard need="teacher"><TeacherDashboard /></Guard>} />
           <Route path="/guru/nilai" element={<Guard need="teacher"><GradesPage /></Guard>} />
+          <Route path="/guru/wali" element={<Guard need="teacher"><HomeroomPage /></Guard>} />
           <Route path="/admin" element={<Guard need="admin"><AdminPage /></Guard>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
