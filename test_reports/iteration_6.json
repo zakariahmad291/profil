@@ -1,0 +1,36 @@
+{
+  "summary": "Tested the new raport template (based on contoh raport.xlsx), the attendance/notes feature and the KKTP settings, on the backend and in the UI. Backend: the new tests/test_report_template.py passes 17/17. It checks: (1) 1 PDF page per student. (2) Every template text appears: the kop (PEMERINTAH PROVINSI DAERAH KHUSUS IBUKOTA JAKARTA / DINAS PENDIDIKAN / SMP NEGERI 37 JAKARTA), the title, TAHUN AJARAN 2026/2027, Nama/NISN/Kelas/Semester, NILAI AKADEMIK, KKTP, FORMATIF, SUMATIF, KETIDAKHADIRAN, Sakit/Izin/Alfa ... hari, CATATAN WALI KELAS, Orangtua/Wali Murid, wali kelas name and NIP, 'Mengetahui,', Kepala SMP Negeri 37 Jakarta, Triyasih, S.Pd., NIP 196805221994122001. (3) All 10 master subjects are listed. (4) F1-F3 and S1-S3 always show and extend to F4 when an F4 assessment exists. (5) Each value sits under its own label column (checked by x-coordinates), and deselected assessments show blank. (6) PUT /report/notes returns 200 and upserts one doc; 'abc', '1.5', '-1', '2a', '1,0' return 400; a non-homeroom teacher or another class returns 403; a bad, unknown or other-class student_id returns 404 and nothing is written; a bad semester returns 422. The GET /report/config notes map is correct and the values print in the PDF. (7) Default KKTP 75, and the per-subject override plus the new default show in the KKTP column. The updated test_report.py passes 12/12; I adjusted 3 assertions that no longer match the new design (school_name casing, subjects always listed, no 'Belum ada nilai'). The regression tests test_recap + test_students_grades give 15 passed, 2 skipped. UI: on the wali kelas page /guru/wali, the S/I/A inputs strip non-digits and save on blur (PUT 200); the Catatan toggle opens the textarea and saves on blur; values survive a reload and are kept separate per semester. Per-student and per-class PDF downloads and the checkbox toggle still work. In admin, the Pengaturan Raport tab is prefilled with the template defaults (Triyasih etc.). The KKTP default and 10 per-subject inputs save, survive a reload, and the placeholder follows the default. The admin Raport tab (class select TEST9Z) can edit notes and download PDFs. I checked that UI-saved KKTP values (80/77/72) and notes appear in the PDF. One real layout bug: a long Catatan overflows its fixed-height box and overlaps the signature block.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "GET /api/report/pdf (attendance_block)", "issue": "The CATATAN WALI KELAS cell has a fixed rowHeights=[18*mm]. A note longer than about 150 chars (3 lines) draws outside the box and overlaps the signature line 'Jakarta' / 'Wali Kelas' (reproduced with a 6-sentence note of ~350 chars). Fix: drop the fixed height and use a minimum height instead (e.g. add Spacer padding), or shrink the font, or cap the note length (e.g. maxLength 300 on the textarea plus server-side validation)."},
+      {"endpoint": "PUT /api/admin/report/settings", "issue": "default_kktp and the kktp values are not validated: 'abc' is accepted (200) and printed in the KKTP column. Validate them as numbers (0-100) or empty."},
+      {"endpoint": "PUT /api/report/notes", "issue": "There is no length limit on note, so any length is accepted (this feeds the overflow bug above)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Pengaturan Raport", "issues": ["Tanggal Penerbitan still uses the browser's native date input (mm/dd/yyyy) instead of a shadcn Calendar. While it is empty, the PDF prints only 'Jakarta' with no date (the template has place + date). Consider defaulting to today or leaving a blank line for the date.", "There is no default logo: the kop shows no logo until the admin uploads one, but the template has a logo."]},
+      {"screen": "ReportPanel / StudentNoteRow", "issues": ["The note textarea has no character counter or limit to warn about PDF overflow."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_report_template.py", "/app/backend/tests/test_report.py", "/app/backend/tests/report_seed.py", "/app/backend/tests/render_report_png.py", "/app/backend/tests/verify_ui_pdf.py", "/app/test_reports/pytest/report_template_results.xml", "/app/test_reports/pytest/report_results.xml"],
+  "action_items": [
+    "Fix the CATATAN WALI KELAS overflow in report.py attendance_block: remove the fixed 18mm row height or limit the note length (frontend maxLength plus backend validation)",
+    "Validate default_kktp and the per-subject kktp values as numbers 0-100 in SettingsIn",
+    "Optional: default issue_date or print a blank date line; consider a shadcn date picker"
+  ],
+  "critical_code_review_comments": [
+    "report.py save_note: the line 'if not await ... if ObjectId.is_valid(...) else True' works only because of operator precedence ((not X) if valid else True). It is hard to read; split it into explicit checks.",
+    "report.py grade_table: the column widths are 86mm / n. With many assessments (e.g. F8 + S8) each cell is about 5mm and values like '75,5' would wrap or overflow. Consider a minimum width or a smaller font.",
+    "The PDF matches the template structure well (checked visually by rendering page 1 to PNG)."
+  ],
+  "updated_files": ["/app/backend/tests/test_report_template.py (new)", "/app/backend/tests/test_report.py (3 assertions updated for the new template)", "/app/backend/tests/report_seed.py (cleanup also removes report_notes for TEST9Z)", "/app/backend/tests/render_report_png.py (new)", "/app/backend/tests/verify_ui_pdf.py (new)"],
+  "success_rate": {"backend": "100% (17/17 new + 12/12 report + 15/15 regression)", "frontend": "100% of core flows; 1 PDF layout overflow bug"},
+  "seed_data_creation": "TEST9Z class, 3 TEST_ students, TEST_WaliGuru and TEST_OtherGuru (PIN 135791), plus assessments, selections and notes. All removed via report_seed.py cleanup. db.report_settings is emptied (0 docs), report_notes has 0 docs, and the 854 real students are untouched.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests/test_report_template.py -n 0` and `tests/test_report.py -n 0` separately (each seeds and cleans TEST9Z and clears report_settings). For UI or visual checks, run `python tests/render_report_png.py keep` (it seeds and renders /tmp/raport_p1.png; it prints the wali id, PIN 135791), then `python tests/report_seed.py cleanup`. The DB contains REAL data."
+}

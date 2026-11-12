@@ -54,6 +54,23 @@ class SettingsIn(BaseModel):
     default_kktp: str = "75"
     kktp: Dict[str, str] = {}
 
+    @field_validator("default_kktp")
+    @classmethod
+    def check_kktp(cls, v):
+        v = v.strip()
+        if v and not (v.isdigit() and 0 <= int(v) <= 100):
+            raise ValueError("KKTP harus angka 0-100")
+        return v
+
+    @field_validator("kktp")
+    @classmethod
+    def check_kktp_map(cls, v):
+        for k, x in v.items():
+            x = x.strip()
+            if x and not (x.isdigit() and 0 <= int(x) <= 100):
+                raise ValueError(f"KKTP {k} harus angka 0-100")
+        return v
+
     @field_validator("issue_date")
     @classmethod
     def check_date(cls, v):
@@ -202,6 +219,8 @@ async def save_note(body: NoteIn, profile=Depends(require_profile)):
         if v and not v.isdigit():
             raise HTTPException(400, "Jumlah ketidakhadiran harus berupa angka")
     data = {k: getattr(body, k).strip() for k in ("sick", "permit", "absent", "note")}
+    if len(data["note"]) > 300:
+        raise HTTPException(400, "Catatan wali kelas maksimal 300 karakter")
     await db.report_notes.update_one({"year": profile["year"], "semester": body.semester, "class_name": body.class_name,
                                       "student_id": body.student_id}, {"$set": data}, upsert=True)
     return {"ok": True}
@@ -290,7 +309,8 @@ def attendance_block(st, note):
     att = Table(rows, colWidths=[30 * mm, 4 * mm, 14 * mm, 22 * mm])
     att.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.2, colors.black), ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
                              ("LEFTPADDING", (0, 0), (-1, -1), 4), ("RIGHTPADDING", (0, 0), (-1, -1), 1)]))
-    cat = Table([[Paragraph(esc(note.get("note", "") or "").replace("\n", "<br/>"), st["n"])]], colWidths=[100 * mm], rowHeights=[18 * mm])
+    cat = Table([[Paragraph(esc(note.get("note", "") or "").replace("\n", "<br/>"), st["n"])]], colWidths=[100 * mm],
+                rowHeights=[18 * mm] if len(note.get("note", "") or "") <= 140 else None)
     cat.setStyle(TableStyle([("BOX", (0, 0), (-1, -1), 1.2, colors.black), ("VALIGN", (0, 0), (-1, -1), "TOP")]))
     t = Table([[Paragraph("KETIDAKHADIRAN", st["b"]), "", Paragraph("CATATAN WALI KELAS", st["b"])], [att, "", cat]],
               colWidths=[70 * mm, 10 * mm, 100 * mm])

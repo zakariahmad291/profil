@@ -76,6 +76,7 @@ def cleanup():
     n_a = db.assessments.delete_many({"class_name": CLASS}).deleted_count
     n_s = db.students.delete_many({"class_name": CLASS, "name": {"$regex": "^TEST_"}}).deleted_count
     n_r = db.report_selections.delete_many({"class_name": CLASS}).deleted_count
+    db.report_notes.delete_many({"class_name": CLASS})
     h = admin_headers()
     for name, _ in (WALI, OTHER):
         t = find_teacher(h, name)

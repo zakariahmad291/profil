@@ -40,6 +40,8 @@ Guru SMPN 37, Admin sekolah
 
 - Raport (pengaturan identitas/logo/kepsek oleh admin; PDF per murid & per kelas; wali kelas pilih nilai per mapel, tiap nilai kolom sendiri) & Leger (pratinjau + Excel, F lalu S per mapel) — report.py, /guru/wali, tab admin (2026-10-28). Layout raport masih standar: MENUNGGU template dari user.
 
+- Raport PDF mengikuti contoh raport.xlsx (kop, NILAI AKADEMIK + KKTP + F1-F3/S1-S3, ketidakhadiran & catatan wali kelas, tanda tangan); KKTP per mapel di pengaturan; default identitas dari template (2026-10-28)
+
 ## Backlog
 - P1: Input nilai, raport, leger (next phases)
 - P1: Admin change own PIN from UI

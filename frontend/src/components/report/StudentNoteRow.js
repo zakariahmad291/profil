@@ -38,7 +38,7 @@ export const StudentNoteRow = ({ st, idx, ctx, initial, busy, onPrint, onDownloa
         <Button size="sm" variant="ghost" disabled={busy} onClick={onDownload} data-testid={`report-download-student-${idx}`}><FileText className="h-4 w-4 mr-1" />PDF</Button>
       </div>
       {open && (
-        <Textarea rows={3} className="mt-2" placeholder="Catatan wali kelas untuk murid ini" value={n.note}
+        <Textarea rows={3} maxLength={300} className="mt-2" placeholder="Catatan wali kelas untuk murid ini (maks. 300 karakter)" value={n.note}
           onChange={(e) => setN((p) => ({ ...p, note: e.target.value }))} onBlur={() => persist()} data-testid={`report-note-input-${idx}`} />
       )}
     </li>

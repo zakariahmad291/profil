@@ -46,7 +46,9 @@ class TestSettings:
     def test_defaults(self, ctx):
         r = requests.get(f"{API}/report/settings", headers=ctx["wali"])
         assert r.status_code == 200
-        assert r.json()["school_name"] == "SMP NEGERI 37 JAKARTA"
+        assert r.json()["school_name"] == "SMP Negeri 37 Jakarta"
+        assert r.json()["principal_name"] == "Triyasih, S.Pd." and r.json()["principal_nip"] == "196805221994122001"
+        assert r.json()["default_kktp"] == "75"
         assert "_id" not in r.json()
 
     def test_save_and_persist(self, ctx):
@@ -116,17 +118,18 @@ class TestReport:
         n, pages = pdf_text(p.content)
         assert n == 3
         t = pages[0]
-        assert "TEST_SMPN 37" in t and "TEST_LAPORAN" in t
+        assert "TEST_SMPN 37" in t.upper() and "TEST_LAPORAN" in t
         assert "19 Desember 2026" in t
         assert "TEST_Kepsek, M.Pd." in t and "TESTNIP_KS1" in t
         assert rs.WALI[0] in t and rs.WALI[1] in t
         assert "TEST_Ani" in t and "TEST880001" in t
         assert "F1" in t and "S1" in t  # Prakarya F1 + Matematika S1
         assert "\n85\n" in t and "\n80\n" not in t  # Mat S1 shown, Mat F1 hidden
-        # disable all prakarya -> subject removed
+        # new template: disable all prakarya -> subject still listed (all master subjects), values blank
         r = requests.put(f"{API}/report/config", headers=ctx["wali"], json={"semester": "ganjil", "class_name": C, "subject": "Prakarya", "assessment_ids": []})
         p = requests.get(f"{API}/report/pdf", headers=ctx["wali"], params={"semester": "ganjil", "class_name": C})
-        assert "Prakarya" not in pdf_text(p.content)[1][0]
+        t2 = pdf_text(p.content)[1][0]
+        assert "Prakarya" in t2 and "\n77\n" not in t2
 
     def test_pdf_single_student(self, ctx):
         cfg = requests.get(f"{API}/report/config", headers=ctx["admin"], params={"semester": "ganjil", "class_name": C}).json()
@@ -142,7 +145,8 @@ class TestReport:
     def test_pdf_genap_no_grades(self, ctx):
         p = requests.get(f"{API}/report/pdf", headers=ctx["wali"], params={"semester": "genap", "class_name": C})
         assert p.status_code == 200
-        assert "Belum ada nilai" in pdf_text(p.content)[1][0]
+        t = pdf_text(p.content)[1][0]
+        assert "NILAI AKADEMIK" in t and "Matematika" in t  # template lists subjects even without grades
 
     def test_invalid_semester(self, ctx):
         r = requests.get(f"{API}/report/pdf", headers=ctx["wali"], params={"semester": "x", "class_name": C})
