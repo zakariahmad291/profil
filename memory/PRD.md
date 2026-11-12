@@ -38,6 +38,8 @@ Guru SMPN 37, Admin sekolah
 
 - Rekap nilai (guru: mode Rekap di Input Nilai; admin: tab Rekap Nilai) + unduh Excel header 2 baris Formatif/Sumatif (2026-10-16)
 
+- Raport (pengaturan identitas/logo/kepsek oleh admin; PDF per murid & per kelas; wali kelas pilih nilai per mapel, tiap nilai kolom sendiri) & Leger (pratinjau + Excel, F lalu S per mapel) — report.py, /guru/wali, tab admin (2026-10-28). Layout raport masih standar: MENUNGGU template dari user.
+
 ## Backlog
 - P1: Input nilai, raport, leger (next phases)
 - P1: Admin change own PIN from UI

@@ -1,0 +1,41 @@
+{
+  "summary": "Tested Raport & Leger end to end on the backend and in the UI. Backend: the new tests/test_report.py passes 12/12 (settings save/persist/403, logo valid/invalid-type/fake-image/>1MB/delete, config + selection persistence, PDF class 3 pages / single student / 404 student / genap 'Belum ada nilai' / 422 bad semester, PDF content: school name, title, '19 Desember 2026', kepala sekolah name+NIP, wali kelas name+NIP, selected columns only, subject hidden when all unchecked, leger JSON, leger xlsx headers/merges D3:F3,G3:H3, F before S, numeric values 80/75.5, '-' kept). Access control: a non-homeroom teacher gets 403 on all /report/* and /leger* endpoints; a wali kelas gets 403 on other classes. Regression: test_recap.py + test_students_grades.py give 15 passed, 2 skipped. UI: the wali kelas flow works (open-homeroom-btn, fixed class, checkbox toggle -> PUT 200 and persists after reload, class/student PDF downloads, print opens a new tab, leger table and xlsx download, genap empty state). For a non-homeroom teacher the button is hidden and /guru/wali shows homeroom-not-allowed. Admin settings fields save and persist after reload; an invalid logo shows an error toast; the logo preview and delete work; the admin Raport/Leger tabs work with class select + semester; the other admin tabs still open. All TEST data was cleaned up, report_settings was emptied, and the 854 real students are untouched.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/admin/report/settings", "issue": "issue_date is not validated (e.g. 'abc' is accepted and printed raw on the PDF). Validate the ISO date or an empty string."},
+      {"endpoint": "PUT /api/admin/{classes}/{id} (rename)", "issue": "Renaming a class updates assignments only. students/assessments/report_selections keep the old class_name, so that class's raport/leger loses its data after a rename (existing behaviour, now affects the new features)."},
+      {"endpoint": "GET /api/report/pdf", "issue": "Settings/names go into reportlab Paragraph without escaping. '&' works, but text like '<Merdeka>' is parsed as markup (it can be silently dropped or break rendering). Use xml.sax.saxutils.escape on user text."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ReportSettings", "issue": "Race in dev: in StrictMode the initial GET /report/settings runs twice, and the late response overwrote values already typed into province/agency (the saved value stayed 'DKI JAKARTA' instead of the typed 'DKI Jakarta'). Real users who type right after the page opens could lose edits. Add an alive/abort guard in the useEffect.", "selector": "[data-testid=report-setting-province]", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Pengaturan Raport", "issues": ["Tanggal Penerbitan uses the browser's native <input type=date> (shown as mm/dd/yyyy in an en-US browser) instead of the shadcn Calendar/Popover date picker"]},
+      {"screen": "/guru/wali (non-homeroom)", "issues": ["Header reads 'WALI KELAS · TA 2026/2027' with an empty class. Hide the class prefix when there is no homeroom class."]},
+      {"screen": "ReportSettings", "issues": ["removeLogo has no try/catch, so a failure shows no error toast"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_report.py", "/app/backend/tests/report_seed.py", "/app/backend/tests/edge_report_chars.py", "/app/test_reports/pytest/report_results.xml"],
+  "action_items": [
+    "Escape user-provided text (settings, student/teacher names) before passing it to reportlab Paragraph in report.py",
+    "Validate issue_date format in SettingsIn",
+    "Add a cancel guard to the ReportSettings initial fetch to avoid overwriting typed input",
+    "Optional: replace the native date input with the shadcn Calendar picker; hide the empty class in the homeroom page header",
+    "Optional: on class rename, also update students/assessments/report_selections class_name"
+  ],
+  "critical_code_review_comments": [
+    "report.py: the selection is shared between admin and wali kelas for the same class/semester (an admin toggle changes the wali's choice). This may be intended, but confirm.",
+    "report.py check_homeroom: correct (admin bypass, assignment year + homeroom_class match).",
+    "Backend log has an old 'negative availWidth' ValueError from report_pdf (ident table padding), likely from before the current LEFTPADDING fix. It did not reproduce in this run."
+  ],
+  "updated_files": ["/app/backend/tests/test_report.py", "/app/backend/tests/report_seed.py", "/app/backend/tests/edge_report_chars.py"],
+  "success_rate": {"backend": "100% (12/12 new + 15/15 regression)", "frontend": "100% of core flows; 1 minor race + design nits"},
+  "seed_data_creation": "TEST9Z class, 3 TEST_ students, TEST_WaliGuru (homeroom TEST9Z) and TEST_OtherGuru (PIN 135791), 5 assessments. All removed via report_seed.py cleanup; db.report_settings emptied.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Use tests/report_seed.py setup|cleanup (TEST9Z). Run `python -m pytest tests/test_report.py -n 0`: its fixture seeds and cleans up, and it clears db.report_settings before and after. For UI, run `python report_seed.py setup` (prints teacher ids, PIN 135791) and cleanup afterwards. DB has REAL data (854 students)."
+}

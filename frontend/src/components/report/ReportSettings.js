@@ -23,7 +23,11 @@ export const ReportSettings = () => {
   const [f, setF] = useState(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
-  useEffect(() => { api.get("/report/settings").then(({ data }) => setF(data)); }, []);
+  useEffect(() => {
+    let alive = true;
+    api.get("/report/settings").then(({ data }) => { if (alive) setF((cur) => cur || data); });
+    return () => { alive = false; };
+  }, []);
   if (!f) return null;
   const set = (k, v) => setF((s) => ({ ...s, [k]: v }));
 
@@ -45,7 +49,8 @@ export const ReportSettings = () => {
   };
 
   const removeLogo = async () => {
-    await api.delete("/admin/report/logo"); set("logo", null); toast.success("Logo dihapus");
+    try { await api.delete("/admin/report/logo"); set("logo", null); toast.success("Logo dihapus"); }
+    catch (err) { toast.error(errMsg(err)); }
   };
 
   return (

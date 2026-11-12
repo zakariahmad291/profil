@@ -18,7 +18,7 @@ export default function HomeroomPage() {
       <main className="max-w-7xl mx-auto px-4 sm:px-8 py-10 space-y-8">
         <div>
           <Button variant="ghost" className="-ml-3 text-[#64748B]" onClick={() => nav("/guru")} data-testid="homeroom-back-btn"><ArrowLeft className="h-4 w-4 mr-1" />Kembali</Button>
-          <p className="text-xs uppercase tracking-[0.25em] text-[#D97706] font-semibold mt-2">Wali Kelas {cls} · TA {yearLabel(year)}</p>
+          <p className="text-xs uppercase tracking-[0.25em] text-[#D97706] font-semibold mt-2">{cls ? `Wali Kelas ${cls} · ` : ""}TA {yearLabel(year)}</p>
           <h1 className="font-heading text-4xl sm:text-5xl font-extrabold tracking-tight text-[#0F2C59] mt-1">Raport & Leger</h1>
         </div>
         {!cls ? (

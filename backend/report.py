@@ -9,7 +9,9 @@ from fastapi import Depends, HTTPException, UploadFile, File
 from fastapi.responses import StreamingResponse
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
-from pydantic import BaseModel
+from xml.sax.saxutils import escape as esc
+
+from pydantic import BaseModel, field_validator
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
@@ -45,6 +47,17 @@ class SettingsIn(BaseModel):
     issue_date: str = ""
     principal_name: str = ""
     principal_nip: str = ""
+
+    @field_validator("issue_date")
+    @classmethod
+    def check_date(cls, v):
+        v = v.strip()
+        if v:
+            try:
+                date.fromisoformat(v)
+            except ValueError:
+                raise ValueError("Tanggal penerbitan tidak valid")
+        return v
 
 
 class SelectionIn(BaseModel):
@@ -178,13 +191,13 @@ def styles():
 
 
 def kop(st, s):
-    lines = [Paragraph(f"PEMERINTAH PROVINSI {s['province']}".upper(), st["cb"])] if s["province"] else []
+    lines = [Paragraph(esc(f"PEMERINTAH PROVINSI {s['province']}".upper()), st["cb"])] if s["province"] else []
     if s["agency"]:
-        lines.append(Paragraph(s["agency"].upper(), st["cb"]))
-    lines.append(Paragraph(s["school_name"].upper(), st["school"]))
+        lines.append(Paragraph(esc(s["agency"].upper()), st["cb"]))
+    lines.append(Paragraph(esc(s["school_name"].upper()), st["school"]))
     for txt in [s["address"], *s["other_info"].splitlines()]:
         if txt.strip():
-            lines.append(Paragraph(txt.strip(), st["small"]))
+            lines.append(Paragraph(esc(txt.strip()), st["small"]))
     logo = ""
     if s.get("logo"):
         raw = base64.b64decode(s["logo"].split(",", 1)[1])
@@ -198,13 +211,13 @@ def kop(st, s):
 
 def student_page(st, s, student, ctx):
     story = kop(st, s)
-    story += [Paragraph(s["title"] or "LAPORAN HASIL BELAJAR", st["title"]), Spacer(1, 5 * mm)]
+    story += [Paragraph(esc(s["title"] or "LAPORAN HASIL BELAJAR"), st["title"]), Spacer(1, 5 * mm)]
     ident = [
         ["Nama Murid", ":", student["name"], "Kelas", ":", ctx["class_name"]],
         ["NISN", ":", student["nisn"], "Semester", ":", ctx["semester_label"]],
         ["Nama Sekolah", ":", s["school_name"], "Tahun Ajaran", ":", ctx["year_label"]],
     ]
-    it = Table([[Paragraph(str(c), st["n"]) for c in r] for r in ident], colWidths=[28 * mm, 4 * mm, 70 * mm, 26 * mm, 4 * mm, 48 * mm])
+    it = Table([[Paragraph(esc(str(c)), st["n"]) for c in r] for r in ident], colWidths=[28 * mm, 4 * mm, 70 * mm, 26 * mm, 4 * mm, 48 * mm])
     it.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("BOTTOMPADDING", (0, 0), (-1, -1), 1), ("TOPPADDING", (0, 0), (-1, -1), 1),
                             ("LEFTPADDING", (0, 0), (-1, -1), 1), ("RIGHTPADDING", (0, 0), (-1, -1), 1)]))
     story += [it, Spacer(1, 5 * mm)]
@@ -213,8 +226,8 @@ def student_page(st, s, student, ctx):
     val_w = 110 * mm / n
     data = [["No", "Mata Pelajaran", "Nilai"] + [""] * (n - 1)]
     for i, x in enumerate(ctx["subjects"], start=1):
-        cells = [Paragraph(f"<font size=7 color='#555555'>{c.label}</font><br/>{c.scores.get(student['id'], '') or '&nbsp;'}", st["cell"]) for c in x["cols"]]
-        data.append([str(i), Paragraph(x["subject"], st["n"])] + cells + [""] * (n - len(cells)))
+        cells = [Paragraph(f"<font size=7 color='#555555'>{c.label}</font><br/>{esc(c.scores.get(student['id'], '')) or '&nbsp;'}", st["cell"]) for c in x["cols"]]
+        data.append([str(i), Paragraph(esc(x["subject"]), st["n"])] + cells + [""] * (n - len(cells)))
     if not ctx["subjects"]:
         data.append(["", Paragraph("Belum ada nilai", st["n"])] + [""] * n)
     gt = Table(data, colWidths=[10 * mm, 60 * mm] + [val_w] * n, repeatRows=1)
@@ -231,16 +244,16 @@ def student_page(st, s, student, ctx):
     wk = ctx["homeroom"] or {"name": "", "nip": ""}
     dots = "................................"
     sig = Table([
-        ["", "", Paragraph(f"{s['place']}, {fmt_date(s['issue_date'])}" if s["place"] or s["issue_date"] else "", st["c"])],
+        ["", "", Paragraph(esc(", ".join(x for x in [s["place"], fmt_date(s["issue_date"])] if x)), st["c"])],
         [Paragraph("Orang Tua/Wali", st["c"]), "", Paragraph("Wali Kelas", st["c"])],
         ["", "", ""],
-        [Paragraph(dots, st["c"]), "", Paragraph(f"<b><u>{wk['name'] or dots}</u></b>", st["c"])],
-        ["", "", Paragraph(f"NIP. {wk['nip']}" if wk["nip"] else "", st["c"])],
+        [Paragraph(dots, st["c"]), "", Paragraph(f"<b><u>{esc(wk['name']) or dots}</u></b>", st["c"])],
+        ["", "", Paragraph(esc(f"NIP. {wk['nip']}") if wk["nip"] else "", st["c"])],
     ], colWidths=[60 * mm, 60 * mm, 60 * mm], rowHeights=[None, None, 18 * mm, None, None])
     head = Table([
         [Paragraph("Mengetahui,", st["c"])], [Paragraph("Kepala Sekolah", st["c"])], [""],
-        [Paragraph(f"<b><u>{s['principal_name'] or dots}</u></b>", st["c"])],
-        [Paragraph(f"NIP. {s['principal_nip']}" if s["principal_nip"] else "", st["c"])],
+        [Paragraph(f"<b><u>{esc(s['principal_name']) or dots}</u></b>", st["c"])],
+        [Paragraph(esc(f"NIP. {s['principal_nip']}") if s["principal_nip"] else "", st["c"])],
     ], colWidths=[80 * mm], rowHeights=[None, None, 18 * mm, None, None])
     story.append(KeepTogether([sig, Spacer(1, 4 * mm), head]))
     return story

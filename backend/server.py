@@ -493,6 +493,9 @@ async def edit_master(path_kind: str, mid: str, body: MasterIn, _=Depends(requir
                                          array_filters=[{"c": old.name}])
     if kind == "class":
         await db.assignments.update_many({"homeroom_class": old.name}, {"$set": {"homeroom_class": name}})
+    key = "class_name" if kind == "class" else "subject"
+    for coll in ([db.students] if kind == "class" else []) + [db.assessments, db.report_selections]:
+        await coll.update_many({key: old.name}, {"$set": {key: name}})
     return {"id": mid, "name": name}
 
 
