@@ -42,6 +42,8 @@ Guru SMPN 37, Admin sekolah
 
 - Raport PDF mengikuti contoh raport.xlsx (kop, NILAI AKADEMIK + KKTP + F1-F3/S1-S3, ketidakhadiran & catatan wali kelas, tanda tangan); KKTP per mapel di pengaturan; default identitas dari template (2026-10-28)
 
+- Raport PDF digambar ulang (rapor_pdf.py, canvas absolut) agar identik dengan contoh raport.pdf: kertas F4, Times (Liberation Serif), bingkai dekoratif, logo Jaya Raya default dari contoh, posisi/ukuran tabel & border sama (2026-10-28)
+
 ## Backlog
 - P1: Input nilai, raport, leger (next phases)
 - P1: Admin change own PIN from UI
